@@ -155,13 +155,16 @@ describe('每個被網頁用到的 JSON 都過一次驗證', () => {
     expect(sm.kP).toHaveLength(2000)
   })
 
-  it('案例頁 data.ts 的同步匯入也過驗證（PARAMS、PRED、WORKED、GOS_SCAN、DITHER、DOC_*）', async () => {
+  it('案例頁 data.ts 的資料也過驗證：同步匯入的 PARAMS、WORKED、GOS_SCAN、DOC_*，與延後載入的 PRED、DITHER、DITHER_NUM（lazyData 的 loadAllCaseData）', async () => {
     const d = await import('../pages/case-sspll/data')
+    const { loadAllCaseData } = await import('../pages/case-sspll/lazyData')
+    await loadAllCaseData()
     expect(Object.keys(d.PARAMS.loops)).toEqual(['L1', 'L2', 'L3'])
     expect(d.PRED.fine.alpha).toHaveLength(500)
     expect(d.WORKED.c_lines.length).toBeGreaterThan(0)
     expect(Object.keys(d.GOS_SCAN).length).toBeGreaterThan(5)
     expect(Object.keys(d.DITHER.dither).length).toBeGreaterThan(0)
+    expect(Object.keys(d.DITHER_NUM.mc).length).toBeGreaterThan(1)
     expect(Object.keys(d.DOC_JOINT.joint_scan)).toEqual(['L1', 'L2', 'L3'])
     expect(Object.keys(d.DOC_PHOS.circulant_check)).toEqual(['L2', 'L3'])
   })

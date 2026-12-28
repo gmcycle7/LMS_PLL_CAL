@@ -3,6 +3,7 @@ import ditherNumbers from './ditherNumbers.json'
 import { validateValue } from '@/data/validate'
 import { webSchema } from '@/data/golden/schemas'
 import { DITHER_NUM, SIM_CFG } from './data'
+import { loadAllCaseData } from './lazyData'
 import { FORMULAS } from './formulas'
 
 /**
@@ -14,6 +15,9 @@ type Json = Record<string, any> // eslint-disable-line @typescript-eslint/no-exp
 const FULL: Json = JSON.parse(readFileSync(new URL('../../../analysis/sspll/golden/results/dither_interaction.json', import.meta.url), 'utf8'))
 const SUB = ditherNumbers as Json
 const SCHEMA = webSchema('sspll/dither_numbers')
+
+// DITHER_NUM 是延後載入的（./lazyData）：先載進快取（載入時過 loadWebJson 的結構驗證），之後同步讀取
+beforeAll(() => loadAllCaseData(), 60_000)
 
 describe('案例頁 ditherNumbers.json（§10b 的子集）與 golden 的 dither_interaction.json 一致', () => {
   it('SSPLL: _meta 指向來源，keys 是四段；tau_dead、sources、selected_alphas、迴路參數相同', () => {

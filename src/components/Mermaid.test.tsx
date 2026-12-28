@@ -67,6 +67,27 @@ describe('Mermaid', () => {
     expect(screen.getByText(/Parse error on line 1/)).toBeTruthy()
     expect(screen.getByRole('alert')).toBeTruthy()
   })
+
+  it('白名單外的圖型（mermaidDiagrams.ts 的 MERMAID_BUNDLED）：不呼叫 Mermaid，直接顯示「沒有打包進本站」——和 build 出來的 stub 同一句', async () => {
+    const { unbundledMermaidMessage } = await import('./mermaidDiagrams')
+    render(<Mermaid chart={'%%{init: {"theme": "base"}}%%\ngantt\n  title 排程\n  A : a1, 2026-01-01, 3d'} />)
+    await waitFor(() => expect(screen.getByText('Mermaid 圖解析失敗')).toBeTruthy())
+    expect(screen.getByText(unbundledMermaidMessage('gantt'))).toBeTruthy()
+    expect(mermaidMock.render).not.toHaveBeenCalled()
+  })
+
+  it('白名單內的圖型（flowchart／graph／sequenceDiagram／stateDiagram-v2／pie）照常交給 Mermaid', async () => {
+    const charts = ['graph TD\n  A --> B', 'sequenceDiagram\n  A->>B: hi', 'stateDiagram-v2\n  [*] --> S', 'pie title 示意\n  "甲" : 1']
+    const { container } = render(
+      <>
+        {charts.map((c) => (
+          <Mermaid key={c} chart={c} />
+        ))}
+      </>,
+    )
+    await waitFor(() => expect(container.querySelectorAll('.c-mermaid-svg svg')).toHaveLength(charts.length))
+    expect(mermaidMock.render.mock.calls.map((c) => c[1])).toEqual(charts)
+  })
 })
 
 describe('Mermaid：延後渲染（IntersectionObserver）', () => {

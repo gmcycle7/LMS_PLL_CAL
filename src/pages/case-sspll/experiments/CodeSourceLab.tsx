@@ -68,8 +68,11 @@ export interface CodeParams {
 
 export const CODE_DEFAULTS: CodeParams = { loop: 'L2_pm45', fMHz: 120, caseA: 'mash', caseB: 'rot8', nBlocks: 1500, nBlk: 512, tauBlocks: 25, nSeeds: 4 }
 export const CODE_DEFAULT_SEED = 0
-/** dead-zone 門檻 τ（F-CS.28；與 golden 的 tau_dead 相同） */
-export const CODE_TAU = DITHER_NUM._meta.tau_dead
+/**
+ * dead-zone 門檻 τ（F-CS.28）：analysis/sspll/golden/tools/dither_sweep.py 的 TAU_DEAD（寫進 ditherNumbers.json 的 `_meta.tau_dead`）。
+ * 寫成常數而不是讀 JSON：ditherNumbers.json 改成延後載入（./lazyData），模組載入時還讀不到；caseDataGate.test.tsx 核對兩者相等（同 codeCertificate.ts 的 CERT_TAU）。
+ */
+export const CODE_TAU = 0.05
 /** 一次執行的總 sample 上限、參數變更後自動重跑的上限 */
 export const CODE_MAX_SAMPLES = 6e7
 export const CODE_AUTO_RUN_SAMPLES = 8e6
@@ -123,9 +126,14 @@ export function codeSourceVerdict(loop: SspllLoop, alpha: number, source: CodeSo
 export const VERDICT_ZH: Record<CodeVerdictKind, string> = { inverted: '反號（預測發散）', restoring: 'restoring（預測收斂）', dead: 'dead zone（不判）' }
 /** κ_∞ 提示的文字（不是判定） */
 export const HINT_ZH: Record<CodeVerdictKind, string> = { inverted: '提示發散', restoring: '提示收斂', dead: '沒有提示（$\\lvert\\kappa_\\infty\\rvert\\le\\tau$）' }
-/** golden 對「dead zone 看 κ_∞」這條候選判準的計分（18 個 dead zone 案例） */
-export const TWO_STAGE_DZ = DITHER_NUM.mc._summary.candidates.two_stage.dead_zone
-const twoStageScoreText = `golden 的 ${DITHER_NUM.mc._summary.n_dead} 個 dead zone 案例裡，把它當判定是 ${TWO_STAGE_DZ.n_ok} 個一致、${TWO_STAGE_DZ.n_mismatch} 個不一致、${TWO_STAGE_DZ.n_na} 個不判`
+/** golden 對「dead zone 看 κ_∞」這條候選判準的計分（18 個 dead zone 案例）；ditherNumbers.json 延後載入，所以是函式（呼叫時要已載入） */
+export function twoStageDeadZoneScore() {
+  return DITHER_NUM.mc._summary.candidates.two_stage.dead_zone
+}
+function twoStageScoreText(): string {
+  const dz = twoStageDeadZoneScore()
+  return `golden 的 ${DITHER_NUM.mc._summary.n_dead} 個 dead zone 案例裡，把它當判定是 ${dz.n_ok} 個一致、${dz.n_mismatch} 個不一致、${dz.n_na} 個不判`
+}
 
 /** golden（Python，8 seeds）在同一組（迴路、source、α）的多 seed 結果；沒有就 null */
 export function goldenMc(loop: CodeLoopKey, source: CodeSource, alpha: number): { alphaKey: string; row: DitherMcRow } | null {
@@ -238,7 +246,7 @@ export function CodeSourceLab() {
       const g = efoldVerdict(v.linear.kappaMin, P.nBlocks, P.tauBlocks).growth
       const why =
         v.final === 'dead'
-          ? `closed form 的 $\\kappa_{\\min}=${tx(v.linear.kappaMin, 4)}$（模態 ${v.linear.worstMode}）在 dead zone（$\\lvert\\kappa_{\\min}\\rvert\\le${CODE_TAU}$）：線性模型沒有恢復力（這個觀測窗內最慢模態的線性倍數 $e^{-\\kappa_{\\min}B/N_\\tau}=${tx(g, 2)}$），在這個窗內校不回來，但它不預測「長大」。長大的機制是研究假說：1-bit 大訊號的 $\\kappa_\\infty=${tx(v.kappaInf, 3)}$ 是候選解釋，可是 ${twoStageScoreText}（§10b.7）`
+          ? `closed form 的 $\\kappa_{\\min}=${tx(v.linear.kappaMin, 4)}$（模態 ${v.linear.worstMode}）在 dead zone（$\\lvert\\kappa_{\\min}\\rvert\\le${CODE_TAU}$）：線性模型沒有恢復力（這個觀測窗內最慢模態的線性倍數 $e^{-\\kappa_{\\min}B/N_\\tau}=${tx(g, 2)}$），在這個窗內校不回來，但它不預測「長大」。長大的機制是研究假說：1-bit 大訊號的 $\\kappa_\\infty=${tx(v.kappaInf, 3)}$ 是候選解釋，可是 ${twoStageScoreText()}（§10b.7）`
           : v.final === 'inverted'
             ? `closed form 的 $\\kappa_{\\min}=${tx(v.linear.kappaMin, 4)}<-${CODE_TAU}$：載波 $m\\alpha f_{ref}$ 落在反號帶內，留在載波上的功率乘上負的 $\\mathrm{Re}\\,H_{PD}$ 壓過了散開到高頻的正項（F-CS.27）`
             : `closed form 的 $\\kappa_{\\min}=${tx(v.linear.kappaMin, 4)}>0$，預測應該收斂——發散來自線性分析以外的機制（有限步長、大訊號；機制是研究假說）`
@@ -276,7 +284,7 @@ export function CodeSourceLab() {
       formulaId: 'F-CS.28',
       claim: 'research',
       note: v.hint
-        ? `dead zone：F-CS.28 不判；$\\kappa_\\infty$ ${HINT_ZH[v.hint]}，只是研究假說的提示——${twoStageScoreText}，所以不參與判定`
+        ? `dead zone：F-CS.28 不判；$\\kappa_\\infty$ ${HINT_ZH[v.hint]}，只是研究假說的提示——${twoStageScoreText()}，所以不參與判定`
         : `closed form 已判得了（${VERDICT_ZH[v.final]}）；$\\kappa_\\infty$ 只是對照`,
     })
     metrics.push({
@@ -371,7 +379,7 @@ export function CodeSourceLab() {
         `插圖值：$\\sigma_v=${fx(SIM_CFG.sigmaPs * 1000, 0)}$ fs、$\\Delta=T_{vco}/8=${SIM_CFG.deltaPs}$ ps（$f_{vco}=16$ GHz）、$a=${SIM_CFG.a}$、$\\varepsilon_k$ 取 golden 的 seed 7（rms 173 fs）；regressor 一律 raw（GOS 的 regressor 是含偏移的 DTC code $c$）`,
         '步長以 $N_\\tau$ 設定（§12）並對 regressor 功率做 NLMS 式正規化；權重初值 0；比較器無 offset',
         `判定（F-CS.28，只有線性段）：$\\tau=${CODE_TAU}$，dead zone 不判；「發散」= 最終 PHOS rms（去共模）$>2\\times$ 初值、「收斂」= $<\\tfrac14$ 初值；比例的 95% Wilson 區間不含 ½ 才和判定比（seeds 太少時區間含 ½，標 n/a）`,
-        `$\\kappa_\\infty$ 沿 closed form 的最差模態、在實際序列上以 $2^{16}$ 拍算 1-bit 相關（§10.4）；只沿一個方向、不含 GOS 耦合與其他模態的誤差。它只是研究假說的提示：${twoStageScoreText}`,
+        `$\\kappa_\\infty$ 沿 closed form 的最差模態、在實際序列上以 $2^{16}$ 拍算 1-bit 相關（§10.4）；只沿一個方向、不含 GOS 耦合與其他模態的誤差。它只是研究假說的提示：${twoStageScoreText()}`,
         '線性、無界的 SSPD 與無限的 DTC range：超過 DTC range 的「發散值」在硬體上是飽和／cycle slip／失鎖；沒有 DTC INL、字長、FLL；沒有 fixed-point 模型',
         `golden 的條件：$N=${GOLDEN_CODE_COND.nBlk}$、$N_\\tau=${GOLDEN_CODE_COND.tauBlocks}$、${GOLDEN_CODE_COND.nBlocks} blocks、8 seeds（Python PCG64）；本頁用 xoshiro128**，逐點數值不同，只比發散比例`,
       ]}

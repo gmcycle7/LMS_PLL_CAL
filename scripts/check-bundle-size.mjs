@@ -30,12 +30,20 @@
 //
 // wave 3（2026-10-19，improve-wave-3 perf-more）：路由 chunk 改名（chapter-chNN／page-<名稱>）、新增 worker pool：
 // plotly 1,385,481 B、最大的非 plotly chunk 是 page-case-sspll 757,051 B、total 17,564,533 B／213 個檔案
-// （scripts/bundle-baseline.json 就是這次的量測）。BUDGETS 沒有動；app 其實只用了 63%，要收緊請在其他 scope 合併後重量再決定。
+// （當時的 scripts/bundle-baseline.json）。BUDGETS 沒有動；app 其實只用了 63%，要收緊請在其他 scope 合併後重量再決定。
+//
+// wave 6（2026-12-28，improve-wave-6 bundle；對照組是同一台機器重新建置的 main 32ef38a）：
+//   total  19,059,077 B／227 個檔案 → 17,895,945 B／218 個檔案。Mermaid 的圖型白名單（plugins/mermaidWhitelist.ts）約 −1.20 MB
+//          （cytoscape、gitGraph、architecture、mindmap、block、c4、gantt…不再打包）；其餘是同一波其他修改的小幅增加。
+//   app    page-case-sspll 1,073,081 B → 798,135 B（pred_vs_sim、ditherNumbers、sim_dither_extract 改成延後載入，各自一個 chunk）。
+// 因此收緊 BUDGETS：app 1,200,000 → 880,000 B（實測值 +10% = 877,949 B 進位到 0.01 MB）；total 19,400,000 → 18,800,000 B，
+// 用的是實測值 +5%（18,790,743 B 進位到 0.1 MB）——+10% 是 19,685,540 B，比原本的 19,400,000 B 還寬，違反「只能往下調」；
+// 而且 18,800,000 B 小於「白名單失效」時的約 19.1 MB，plugin 若悄悄不作用，這個檢查會失敗。
 //
 // 如何收緊：
 //   1. 每次把 chunk 拆小之後，從 `node scripts/check-bundle-size.mjs` 的輸出讀到新的實測值，
-//      把 BUDGETS 的那一項改成「實測值 +10%」（例如 app 現在可以收到約 970,000 B）。
-//   2. 預算只能往下調；要調高必須在 PR 說明理由（例如升級 plotly 或新增一個 Mermaid 圖種）。
+//      把 BUDGETS 的那一項改成「實測值 +10%」；若 +10% 反而比現行預算寬（total 很大，常會這樣），改用 +5% 或維持不動。
+//   2. 預算只能往下調；要調高必須在 PR 說明理由（例如升級 plotly，或在 src/components/mermaidDiagrams.ts 的白名單新增一個 Mermaid 圖種）。
 //   3. --self-test 用的是固定的測試預算，不受 BUDGETS 影響，收緊後不必改它。
 //
 // 結束碼：0 通過；1 有項目超過預算；2 用法錯誤或找不到 dist／plotly chunk。
@@ -49,8 +57,8 @@ import { gzipSync } from 'node:zlib'
 /** 預算（位元組）。見檔頭「數字來源」與「如何收緊」。 */
 export const BUDGETS = {
   plotly: 1_530_000,
-  app: 1_200_000,
-  total: 19_400_000,
+  app: 880_000,
+  total: 18_800_000,
 }
 
 const PLOTLY_NAME = /^plotly/i
