@@ -17,6 +17,7 @@
     "golden": "python3 -m pytest golden -q",
     "golden:export": "python3 golden/export_vectors.py",
     "verify": "node scripts/verify.mjs",
+    "verify:all": "node scripts/verify.mjs --strict --shards=4 --workers=2",
     "golden:sspll": "cd analysis/sspll/golden && python3 -m pytest -q"
   },
   "dependencies": {
