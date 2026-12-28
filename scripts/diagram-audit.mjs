@@ -41,6 +41,8 @@ const profileDir = join(tmpdir(), `lmspll-audit-${process.pid}`)
 const browser = await puppeteer.launch({
   executablePath: chrome,
   headless: true,
+  // 圖很多的頁（案例頁 40 張以上）一次 evaluate 會超過 puppeteer 預設的 180 s
+  protocolTimeout: 900000,
   userDataDir: profileDir,
   args: ['--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'],
 })
@@ -57,6 +59,10 @@ try {
       try {
         return await page.evaluate(async () => {
           const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+          // 延後渲染的節（[data-deferred]，案例頁）聽 beforeprint 就載入；緊接著送 afterprint，讓列印用的展開還原
+          window.dispatchEvent(new Event('beforeprint'))
+          window.dispatchEvent(new Event('afterprint'))
+          for (let t = 0; t < 300 && document.querySelector('[data-deferred]'); t++) await sleep(100)
           document.querySelectorAll('details').forEach((d) => (d.open = true))
           await sleep(300)
           const figs = [...document.querySelectorAll('figure.c-mermaid')]
@@ -81,7 +87,7 @@ try {
               i: i + 1,
               caption,
               natural: `${Math.round(vb.width)}x${Math.round(vb.height)}`,
-              scale: Number((shown / vb.width).toFixed(2)),
+              scale: Number((shown / vb.width).toFixed(3)),
               overflow: Math.max(0, Math.round(box.scrollWidth - box.clientWidth)),
               unsupported: /Unsupported markdown/.test(svg.textContent ?? ''),
             })

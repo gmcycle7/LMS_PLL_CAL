@@ -66,6 +66,10 @@ try {
       try {
         return await page.evaluate(async () => {
           const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+          // 延後渲染的節（[data-deferred]，案例頁）聽 beforeprint 就載入；緊接著送 afterprint，讓列印用的展開還原
+          window.dispatchEvent(new Event('beforeprint'))
+          window.dispatchEvent(new Event('afterprint'))
+          for (let t = 0; t < 300 && document.querySelector('[data-deferred]'); t++) await sleep(100)
           document.querySelectorAll('details').forEach((d) => (d.open = true))
           await sleep(300)
           // 讓延後渲染的圖與圖表都畫出來：整頁慢慢捲一遍

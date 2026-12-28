@@ -116,7 +116,13 @@ try {
               // 元素截圖時藏起固定在上方的工具列，避免蓋住被截的元素
               if (!page.__chromeHidden) {
                 await page.addStyleTag({ content: '.topbar{visibility:hidden!important}.fr-search{position:static!important}' })
-                await page.evaluate(() => document.querySelectorAll('details').forEach((d) => (d.open = true)))
+                // 延後渲染的節（[data-deferred]，案例頁）聽 beforeprint 就載入；緊接著送 afterprint，讓列印用的展開還原
+                await page.evaluate(async () => {
+                  window.dispatchEvent(new Event('beforeprint'))
+                  window.dispatchEvent(new Event('afterprint'))
+                  for (let t = 0; t < 300 && document.querySelector('[data-deferred]'); t++) await new Promise((r) => setTimeout(r, 100))
+                  document.querySelectorAll('details').forEach((d) => (d.open = true))
+                })
                 await sleep(300)
                 page.__chromeHidden = true
               }
