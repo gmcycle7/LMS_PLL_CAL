@@ -76,7 +76,11 @@ describe('ChapterErratumNote（區塊版）', () => {
     await loadErratumCorrections()
     const { container } = renderPage(<ChapterErratumNote id="E44">x</ChapterErratumNote>, { url: '/ch/00' })
     expect(container.querySelector('.c-erratum-block-loading')).toBeNull()
-    expect(container.querySelector('aside.c-erratum-block details p')?.textContent).toBe(e44.correction)
+    // 修正文字裡的 $…$ 以 KaTeX 排版（mathText）：畫面上是公式，不是原始碼；沒有 $…$ 的敘述原樣出現
+    const p = container.querySelector('aside.c-erratum-block details p')!
+    expect(p.querySelectorAll('.katex').length).toBe((e44.correction.match(/(?<!\\)\$/g) ?? []).length / 2)
+    expect(p.textContent).toContain('§6.1 的例子後補註：「此為 continuous-time 參考模型')
+    expect(p.textContent).not.toContain('$')
   })
 
   it('同一頁的多個區塊共用一次載入（只動態 import 一次）', async () => {

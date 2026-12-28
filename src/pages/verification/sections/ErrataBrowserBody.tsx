@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Badge, badgeClass, Callout, ClaimTag, CodeBlock, ModeGate, SourceTag, Tex, TexBlock } from '@/components'
 import { useSettings } from '@/app/settings'
+import { buildHaystack, matchesAll, tokenize } from '@/pages/formulas/search'
 import acceptanceSrc from '@/simulation/models/acceptance.ts?raw'
 import validationMd from '../../../../docs/validation.md?raw'
 import {
@@ -17,7 +18,6 @@ import {
   mentionedTests,
   parseRefuted,
   parseValidationStats,
-  passesFilter,
   SEVERITIES,
   SEVERITY_LABEL,
   testRowHref,
@@ -35,6 +35,19 @@ import { texNum } from '../format'
 /** 勘誤 → 相關驗收 T-id：驗收表的對照 ∪ 勘誤內文提到的 T-id */
 export function relatedTests(e: Erratum): string[] {
   return [...new Set([...testsForErratum(e.eid), ...mentionedTests(e)])].sort()
+}
+
+/**
+ * 搜尋用的字串：errata.json 的文字欄位用 `$…$` 寫 LaTeX（`$\\sigma_v$`），但使用者可能輸入 σ_v、\\sigma_v 或 sigma v。
+ * 兩邊都過公式速查頁的 normalizeSearch（希臘字母／TeX／Unicode 互通、去掉排版指令與空白），所以寫法不同也找得到。
+ * （errata.ts 的 filterErrata 只比小寫子字串；query 這一項改在這裡處理，其他篩選條件仍交給它。）
+ */
+const HAYSTACK = new Map(ERRATA.map((e) => [e.eid, buildHaystack([e.eid, e.id, e.area, e.location, e.problem, e.correction, e.evidence])]))
+
+function filterWithQuery(list: Erratum[], f: ErrataFilter, hasLive: (eid: string) => boolean): Erratum[] {
+  const base = filterErrata(list, { ...f, query: '' }, relatedTests, hasLive)
+  const tokens = tokenize(f.query)
+  return tokens.length === 0 ? base : base.filter((e) => matchesAll(HAYSTACK.get(e.eid) ?? '', tokens))
 }
 
 const REFUTED = parseRefuted(validationMd)
@@ -203,7 +216,7 @@ function ErratumCard({ e, target, evidence, checks }: { e: Erratum; target: bool
       <details open={target || atLeast('research')} key={`e-${target}-${atLeast('research')}`}>
         <summary>數值證據（原文）</summary>
         <p className="small" style={{ overflowWrap: 'anywhere' }}>
-          {e.evidence}
+          {M(e.evidence)}
         </p>
       </details>
     </article>
@@ -226,9 +239,9 @@ export function ErrataBrowserBody({ focusEid }: { focusEid: string | null }) {
   // 只在「連結目標改變」時做一次：之後使用者自己調整篩選（即使把目標濾掉）不可再被這個 effect 蓋回去。
   useEffect(() => {
     const e = ERRATA.find((x) => x.eid === focusEid)
-    if (e) setFilter((f) => (passesFilter(e, f, relatedTests, hasLive) ? f : DEFAULT_FILTER))
+    if (e) setFilter((f) => (filterWithQuery([e], f, hasLive).length === 1 ? f : DEFAULT_FILTER))
   }, [focusEid, hasLive])
-  const shown = useMemo(() => filterErrata(ERRATA, filter, relatedTests, hasLive), [filter, hasLive])
+  const shown = useMemo(() => filterWithQuery(ERRATA, filter, hasLive), [filter, hasLive])
   const set = <K extends keyof ErrataFilter>(k: K, v: ErrataFilter[K]) => setFilter((f) => ({ ...f, [k]: v }))
   const unknown = focusEid && !ERRATA.some((x) => x.eid === focusEid)
   const evFailed = st.evidence.filter((e) => !e.pass)
@@ -268,7 +281,7 @@ export function ErrataBrowserBody({ focusEid }: { focusEid: string | null }) {
           項是文字、記號或需要長時間 Monte Carlo 的勘誤，本頁只引用原文，不宣稱已重算。
         </li>
         <li>
-          <strong>docs/validation.md 原文</strong>：位置、問題、修正與數值證據（原文以純文字書寫公式，這裡原樣引用）。
+          <strong>docs/validation.md 原文</strong>：位置、問題、修正與數值證據。原文以 Unicode 純文字寫公式；這裡把其中的數學改成 LaTeX 排版，文字、數字與意思不變。
         </li>
       </ol>
       <FBlock id="F-VF.13" />
@@ -338,7 +351,7 @@ export function ErrataBrowserBody({ focusEid }: { focusEid: string | null }) {
         </label>
         <label>
           搜尋
-          <input type="search" value={filter.query} placeholder="例如 K_q、tie、ENBW、1.34" onChange={(ev) => set('query', ev.target.value)} />
+          <input type="search" value={filter.query} placeholder="例如 K_q、σ_v、tie、ENBW、1.34" onChange={(ev) => set('query', ev.target.value)} />
         </label>
         <label className="ver-check">
           <input type="checkbox" checked={filter.onlyAcceptance} onChange={(ev) => set('onlyAcceptance', ev.target.checked)} />

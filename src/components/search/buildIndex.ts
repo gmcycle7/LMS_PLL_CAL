@@ -7,6 +7,7 @@ import errataFile from '@/data/errata.json'
 import { ALL_FORMULAS } from '@/pages/formulas/registry'
 import { GLOSSARY, GLOSSARY_CATEGORY_LABEL } from '@/pages/formulas/glossary'
 import { CHAPTER_META, QUESTIONS } from '@/pages/dashboard/data'
+import { INLINE_MATH } from '@/components/speech'
 import { makeEntry, pageOfPath, type SearchEntry } from './searchCore'
 
 /**
@@ -38,9 +39,21 @@ interface Erratum {
 
 const navOf = (pageId: string) => pageById(pageId)?.nav ?? pageId
 
-/** 勘誤卡片的第二行：位置太長就截斷 */
-function clip(s: string, max: number): string {
-  return s.length > max ? `${s.slice(0, max - 1)}…` : s
+/**
+ * 勘誤卡片的第二行：位置太長就截斷。
+ * 文字欄位的數學是 `$…$`（面板以 mathText 排版），截斷點若落在一段 `$…$` 中間會留下單獨的 `$`，所以退到那一段的開頭之前。
+ */
+export function clip(s: string, max: number): string {
+  if (s.length <= max) return s
+  let cut = max - 1
+  for (const m of s.matchAll(INLINE_MATH)) {
+    const start = m.index ?? 0
+    if (start < cut && cut < start + m[0].length) {
+      cut = start
+      break
+    }
+  }
+  return `${s.slice(0, cut).trimEnd()}…`
 }
 
 export function readErrata(file: unknown = errataFile): Erratum[] {

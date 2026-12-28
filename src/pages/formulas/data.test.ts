@@ -79,6 +79,8 @@ describe('errata：49 項勘誤的機器可讀版本', () => {
     expect(erratumSummary('E13')).toMatch(/^E13｜/)
     expect(erratumSummary('E13', 20).length).toBeLessThan(80)
     expect(erratumSummary('E99')).toMatch(/找不到/)
+    // 摘要是 title 純文字：errata.json 的 $…$ LaTeX 要先轉成可念的文字，不得露出原始碼
+    for (const e of ERRATA) expect(erratumSummary(e.eid), e.eid).not.toMatch(/[$\\]/)
     expect(erratumExists('E50')).toBe(false)
   })
 })
@@ -181,12 +183,14 @@ describe('全站符號總表（規格 §0 修正版）', () => {
     expect(GLOSSARY.find((g) => g.key === 'parseval')!.def).toContain('cycle/sample')
     // 勘誤 E28 的問題敘述（errata.json 與 docs/validation.md 兩份）也用同一個說法；引用的數字（93 dB、2/f_s）不變
     const e28 = erratumById('E28')!
-    expect(e28.problem).toContain('單位 s²，每 cycle/sample')
+    expect(e28.problem).toContain(String.raw`單位 $s^2$，每 cycle/sample`)
     expect(e28.problem).not.toMatch(/\/\(rad\/sample\)/)
     expect(e28.problem).toContain('約 93 dB')
-    expect(e28.correction).toContain('S^(1)(f)=(2/f_s)·S(e^{j2πf/f_s})')
+    expect(e28.correction).toContain(String.raw`$S^{(1)}(f)=(2/f_s)\cdot S(e^{j2\pi f/f_s})$`)
     const validationMd = readFileSync(join(process.cwd(), 'docs', 'validation.md'), 'utf8')
-    expect(validationMd).toContain(e28.problem)
+    // errata.json 的數學是 $…$ LaTeX，docs/validation.md 仍是 Unicode 原文；逐欄一致由 src/data/errataText.test.ts 比對
+    expect(validationMd).toContain('單位 s²，每 cycle/sample')
+    expect(validationMd).toContain('約 93 dB')
     expect(validationMd).not.toMatch(/s²\/\(rad\/sample\)/)
     // 數字（T13 條件；本站的 swDtft／swOneSided，另以獨立的 NumPy 級數核對過）
     const lp = calLoop({ ...T13_SETUP })
