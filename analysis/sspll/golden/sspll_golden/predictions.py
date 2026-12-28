@@ -299,12 +299,23 @@ def phos_dirs() -> Dict[str, np.ndarray]:
     return d
 
 
+SIGN_FLOOR = 1e-9
+
+
+def sign_floor(y: np.ndarray, rel: float = SIGN_FLOOR) -> np.ndarray:
+    """sgn(y) with sgn = 0 where |y| < rel * max|y|.
+    On slow channels y decays exponentially between two jumps and drops below the FFT round-off (~1e-16 max|y|);
+    there the sign bit is noise and used to depend on the NumPy version / CPU.  A comparator sees no signal at that
+    level (E[q] = erf(A y / (sqrt2 sigma)) = 0 for any realistic A), so those samples contribute 0."""
+    return np.where(np.abs(y) < rel * np.max(np.abs(y)), 0.0, np.sign(y))
+
+
 def large_signal_periodic(loop: Loop, alpha: float, amps: Sequence[float] = (), cfg: Optional[dict] = None,
                           variant: str = 'raw', models=None, side: Optional[str] = None, maxQ: int = 1 << 16,
                           dirs: Optional[Dict[str, np.ndarray]] = None, PQ: Optional[tuple] = None) -> dict:
     """Exact periodic secant slope along each direction v:
          g_v(A) = <erf(A y_v/(sqrt2 sigma)) z_v> sigma/(A sqrt(2/pi)),  y_v = h_PD * d_v,
-    A -> 0 gives C_vv; A -> inf gives (sigma/A sqrt(2/pi)) <sgn(y_v) z_v>.
+    A -> 0 gives C_vv; A -> inf gives (sigma/A sqrt(2/pi)) <sgn(y_v) z_v>, sgn = 0 below SIGN_FLOOR (see sign_floor).
     kappa_inf = <sgn(y_v) z_v> / |<sgn(d_v) x_v>|  (open-loop-normalised 1-bit correlation)."""
     cfg = cfg if cfg is not None else sim_cfg()
     dirs = dirs or phos_dirs()
@@ -336,7 +347,7 @@ def large_signal_periodic(loop: Loop, alpha: float, amps: Sequence[float] = (), 
         zr = X @ v
         g = [float(np.mean(special.erf(A * y / (math.sqrt(2) * sig)) * z) * kk / A) for A in amps]
         g0 = [float(np.mean(special.erf(A * d / (math.sqrt(2) * sig)) * zr) * kk / A) for A in amps]
-        s_cl = float(np.mean(np.sign(y) * z))
+        s_cl = float(np.mean(sign_floor(y) * z))
         s_ol = float(np.mean(np.sign(d) * zr))
         out[nm] = dict(g=g, g_open_loop=g0, lin=float(np.mean(y * z)), sign_corr=s_cl, sign_corr_ol=s_ol,
                        kappa_inf=(s_cl / abs(s_ol) if abs(s_ol) > 1e-12 else float('nan')))

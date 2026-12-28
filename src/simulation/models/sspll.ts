@@ -1519,7 +1519,9 @@ export interface LargeSignalDir {
 /**
  * A → ∞ 的割線斜率（精確週期）：沿方向 v，y_v = h_PD * d_v 是 PD 的響應，z_v 是對應的 GMAC regressor。
  * 線性相關看 y·z 的「面積」；1-bit 相關只看 sgn(y) 與 z 同號的「持續時間」。
+ * |y| < SIGN_FLOOR·max|y| 的點算「沒有訊號」（sgn = 0，和 golden 的 sign_floor 相同）。
  */
+const SIGN_FLOOR = 1e-9
 export function largeSignalPeriodic(
   loop: SspllLoop,
   P: number,
@@ -1582,9 +1584,11 @@ export function largeSignalPeriodic(
     let lin = 0
     let sCl = 0
     let sOl = 0
+    // 慢頻道的 y 在兩次跳動之間指數衰減，低於 FFT 的捨入誤差後正負號只是雜訊；比較器在那裡也看不到訊號，算 0
+    const floor = SIGN_FLOOR * yr.reduce((a, v) => Math.max(a, Math.abs(v)), 0)
     for (let n = 0; n < Q; n++) {
       lin += yr[n] * z[n]
-      sCl += Math.sign(yr[n]) * z[n] // ← 1-bit：只看符號
+      if (Math.abs(yr[n]) >= floor) sCl += Math.sign(yr[n]) * z[n] // ← 1-bit：只看符號
       sOl += Math.sign(d[n]) * zr[n]
     }
     lin /= Q

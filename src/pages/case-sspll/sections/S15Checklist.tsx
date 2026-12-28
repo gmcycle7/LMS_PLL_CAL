@@ -102,7 +102,7 @@ export function S15Checklist() {
         </li>
         <li>
           <strong>near-grid GOS（只在大訊號或有 offset 時）。</strong> <Tex>{r`\alpha\approx k/8`}</Tex>（<Tex>{r`\beta=\mathrm{frac}(8\alpha)\to0`}</Tex> 或 <Tex>{r`\to1`}</Tex>）時，GOS 小訊號是 dead zone，大訊號會反向。L2 raw 的大訊號 map：<NearGridIntervals column="LSinf" /> MHz；<code>ac</code> 時為 <NearGridIntervals column="LSinf_ac" /> MHz（Type-II 只去平均還不夠）。L1 只有這一類（{web.L1.n_large_signal_inverted}{' '}
-          點；改用 <code>ac</code> 後剩 {web.L1.n_large_signal_inverted_ac} 點）。
+          點；改用 <code>ac</code> 後是 {web.L1.n_large_signal_inverted_ac} 點）。
         </li>
         <li>
           <strong>查網站資料核對。</strong> <code>signmap_L*.json</code> 的 <code>LSinf</code>、<code>LSinf_ac</code> 欄（<Tex>{r`<-10^{-3}`}</Tex> 即列入），以及 <code>summary.large_signal_inverted_MHz</code>——也就是實驗 B 熱圖的「大訊號 <Tex>{r`\kappa_\infty`}</Tex>」那兩列。

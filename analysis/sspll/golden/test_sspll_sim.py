@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from sspll_golden.predictions import (C_periodic, gamma_eff, gos_offset_bias, kappa_inf_worst, large_signal_periodic,
-                                      sim_cfg, theory_point)
+                                      sim_cfg, theory_point, sign_floor)
 from sspll_golden.simulator import final_stats, replica_kappa, replica_S, run_sign_lms
 
 FINE = [round(0.001 * i, 3) for i in range(1, 501)]
@@ -86,14 +86,42 @@ def test_SSPLL_large_signal_counts(models, sim_ref, name, n1, n5, ninf):
 
 
 def test_SSPLL_large_signal_p_only_needs_ac(models):
-    """P-only loop at A -> inf: raw GOS regressor still inverts 24 (L2) / 32 (L3) fine-grid alpha; with the
-    mean-removed ('ac') GOS regressor L2 -> 0, L3 -> 8."""
+    """P-only loop at A -> inf: raw GOS regressor still inverts 24 (L2) / 30 (L3) fine-grid alpha; with the
+    mean-removed ('ac') GOS regressor L2 -> 0, L3 -> 4 (tails below 1e-7 max|y|: none is left at finite A)."""
     cfg = sim_cfg()
-    for name, n_raw, n_ac in (('L2', 24, 0), ('L3', 32, 8)):
+    for name, n_raw, n_ac in (('L2', 24, 0), ('L3', 30, 4)):
         p = models[name]['ponly']
         nr = sum(kappa_inf_worst(large_signal_periodic(p, a, (), cfg, 'raw')) < -1e-3 for a in FINE)
         na = sum(kappa_inf_worst(large_signal_periodic(p, a, (), cfg, 'ac')) < -1e-3 for a in FINE)
         assert (nr, na) == (n_raw, n_ac)
+    amps = (1.0, 5.0, 50.0)
+    worst = []
+    for a in FINE:
+        ls = large_signal_periodic(models['L3']['ponly'], a, amps, cfg, 'ac')
+        worst.append([min(v['g'][i] / v['g_open_loop'][i] for q, v in ls.items()
+                          if not q.startswith('_') and abs(v['g_open_loop'][i]) > 1e-9) for i in range(3)])
+    assert (np.array(worst) < -1e-3).sum() == 0
+
+
+def test_SSPLL_sign_floor_ignores_round_off():
+    """Samples below 1e-9 max|y| carry no sign: random round-off must not move <sgn(y) z>."""
+    y = np.array([1.0, -0.5, 1e-8, -1e-8, 3e-17, -2e-16, 0.0])
+    assert sign_floor(y).tolist() == [1.0, -1.0, 1.0, -1.0, 0.0, 0.0, 0.0]
+    assert sign_floor(np.zeros(3)).tolist() == [0.0, 0.0, 0.0]
+
+
+@pytest.mark.parametrize('name', ['L1', 'L3'])
+def test_SSPLL_large_signal_counts_do_not_depend_on_round_off(models, name, monkeypatch):
+    """Perturb y by 1e-15 max|y| (more than an FFT / NumPy version changes it): kappa_inf stays put on slow channels."""
+    from sspll_golden import predictions as P
+    cfg = sim_cfg()
+    loop = models[name]['loop'] if name == 'L1' else models[name]['ponly']
+    slow = [0.001, 0.002, 0.004, 0.249, 0.251, 0.499]
+    base = [kappa_inf_worst(large_signal_periodic(loop, a, (), cfg, 'ac')) for a in slow]
+    rng, plain = np.random.default_rng(1), P.sign_floor
+    monkeypatch.setattr(P, 'sign_floor', lambda y: plain(y + 1e-15 * np.max(np.abs(y)) * rng.standard_normal(y.shape)))
+    again = [kappa_inf_worst(large_signal_periodic(loop, a, (), cfg, 'ac')) for a in slow]
+    assert np.allclose(again, base, atol=1e-6)
 
 
 def test_SSPLL_lms_closed_loop_spot_checks(models):

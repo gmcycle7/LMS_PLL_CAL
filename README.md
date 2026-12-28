@@ -90,7 +90,7 @@ jsdom 量不到版面，所以改了畫面（版面、CSS、方塊圖、公式�
 | 項目 | 結果 |
 |---|---|
 | TypeScript 測試（Vitest） | 313 個檔案、7,309 項，全部通過（2026-12-29 wave 6，GitHub Actions 分片重跑；node 與 jsdom 兩個 project） |
-| Python golden（pytest） | `golden/` 204 項 + `analysis/sspll/golden/` 136 項，全部通過 |
+| Python golden（pytest） | `golden/` 204 項 + `analysis/sspll/golden/` 139 項，全部通過 |
 | T01–T18（TS 與 Python 兩邊都要過才算 verified） | 18／18 pass |
 | 規格書驗算 | 237 項聲明重算，確認 49 項勘誤（[docs/validation.md](docs/validation.md)），網站一律採用修正版本 |
 | typecheck／lint／build | 通過 |

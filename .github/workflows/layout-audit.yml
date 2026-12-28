@@ -1,7 +1,7 @@
 name: Layout audit
 
 # 用真的 Chrome 開正式建置，量每一頁的版面（jsdom 量不到寬高）：
-#   - diagram-audit.mjs --strict：方塊圖不可超出版面、不可高於 900 px、縮放不可小於 0.8、不可畫不出來
+#   - diagram-audit.mjs --strict：方塊圖不可超出版面、太高、縮得太小或畫不出來（目標 900 px、0.8 倍，加字型容差）
 #   - scroll-audit.mjs  --strict：沒有用途的捲軸（圖裡面的、只捲幾個像素的、只捲一兩行的）與桌機上過寬的獨立公式
 # 不擋部署（deploy.yml 只等 ci.yml）；紅燈代表有頁面的版面退步，摘要最後會列出是哪一頁的哪一個。
 # 判準與修法見 docs/dev-conventions.md §8、§12。
@@ -76,8 +76,9 @@ jobs:
         run: |
           npx vite preview --port 4173 --strictPort > preview.log 2>&1 &
           timeout 60 sh -c 'until curl -sf -o /dev/null http://localhost:4173/; do sleep 1; done'
+      # 目標是高 ≤ 900 px、縮放 ≥ 0.8（在 macOS 上量）；Linux 的中文字型寬高略有不同，留約 3% 的容差
       - name: Diagrams (desktop)
-        run: node scripts/diagram-audit.mjs --strict --base http://localhost:4173 --chrome "$(which google-chrome)" --routes "${{ matrix.routes }}"
+        run: node scripts/diagram-audit.mjs --strict --max-height 925 --min-scale 0.775 --base http://localhost:4173 --chrome "$(which google-chrome)" --routes "${{ matrix.routes }}"
       - name: Scrollbars and wide formulas (desktop)
         if: ${{ !cancelled() }}
         run: node scripts/scroll-audit.mjs --strict --formulas --base http://localhost:4173 --chrome "$(which google-chrome)" --routes "${{ matrix.routes }}"
