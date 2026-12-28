@@ -114,6 +114,43 @@ describe('HandCalc', () => {
   }, 120_000)
 })
 
+describe('HandCalc：逐步結論標籤（HandCalcStep.claim，選填）', () => {
+  const claims = (id: string) => handcalcById(id)!.solve(defaultValues(handcalcById(id)!)).steps.map((s) => s.claim)
+
+  it('HC-LAB.1：特徵值與條件數（前 9 步）是精確的矩陣代數，從 K_q 起（後 3 步）是小訊號線性化／g≪1 的近似；題目層級維持近似', () => {
+    const def = handcalcById('HC-LAB.1')!
+    expect(def.claim).toBe('approx')
+    expect(claims('HC-LAB.1')).toEqual([...Array(9).fill('exact'), ...Array(3).fill('approx')])
+    // 第 9 步（index 8）是 κ，第 10 步（index 9）才是 K_q
+    const steps = def.solve(defaultValues(def)).steps
+    expect(steps[8].tex).toContain('\\kappa=')
+    expect(steps[9].tex).toContain('K_q=')
+  })
+
+  it('HC-05.9：η 到 √F（前 11 步，F-05.22／F-05.23 的精確式）是精確，K_eff 與 N(h)/N(0)（後 2 步，F-05.26：CLT＋小訊號）是近似；題目層級維持近似', () => {
+    const def = handcalcById('HC-05.9')!
+    expect(def.claim).toBe('approx')
+    const c = claims('HC-05.9')
+    expect(c).toEqual([...Array(11).fill('exact'), ...Array(2).fill('approx')])
+    const steps = def.solve(defaultValues(def)).steps
+    expect(steps[11].tex).toContain('K_{\\mathrm{eff}}')
+  })
+
+  it('HandCalc 在有 claim 的步驟旁顯示 ClaimTag（精確／近似）；沒有 claim 的題目不多出任何標籤', () => {
+    const lab = render(<HandCalc def={handcalcById('HC-LAB.1')!} />)
+    const steps = Array.from(lab.container.querySelectorAll('.c-step'))
+    expect(steps).toHaveLength(12)
+    const kinds = steps.map((li) => li.querySelector('.c-step-claim')?.getAttribute('data-claim'))
+    expect(kinds).toEqual([...Array(9).fill('exact'), ...Array(3).fill('approx')])
+    // 標籤在說明文字（c-step-why）裡、是 ClaimTag（精確／近似的徽章文字）
+    expect(steps[0].querySelector('.c-step-why .c-step-claim .c-claim-exact')).toBeTruthy()
+    expect(steps[11].querySelector('.c-step-why .c-step-claim .c-claim-approx')).toBeTruthy()
+    lab.unmount()
+    const plain = render(<HandCalc def={handcalcById('HC-00.1')!} />)
+    expect(plain.container.querySelectorAll('.c-step-claim')).toHaveLength(0)
+  })
+})
+
 describe('HandCalc：輸入框與答案欄的 aria-label 是可念形式', () => {
   const rawNames = (root: HTMLElement) =>
     Array.from(root.querySelectorAll('[aria-label]'))

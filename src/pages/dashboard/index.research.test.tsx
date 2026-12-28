@@ -255,6 +255,10 @@ describe('DashboardPage（jsdom smoke，第二組）', () => {
     expect(own.length).toBeGreaterThan(20)
     for (const el of own) for (const a of ['title', 'aria-label']) expect(el.getAttribute(a) ?? '', `${a} on .${el.getAttribute('class')}`).not.toMatch(/\$/)
     expect(container.querySelector('a.dash-erratum[href="/verification?e=E20"]')?.getAttribute('title')).toContain('M polarity 等於 90 度 減 絕對值') // title 是 accessibleText 之後的可念文字
+    // 高嚴重度勘誤清單的 title 取自 errata.json（文字裡有 $…$ LaTeX），不得露出原始碼
+    const errataTitles = Array.from(container.querySelectorAll('#dash-verify a[href^="/verification?e="][title]'), (a) => a.getAttribute('title') ?? '')
+    expect(errataTitles.length).toBeGreaterThan(0)
+    for (const t of errataTitles) expect(t).not.toMatch(/[$\\]/)
   })
 
   it('版面與無障礙：每張表格都在可水平捲動的 .table-wrap 內；每個輸入框與按鈕都有可讀的名稱；渲染過程沒有 console.error', () => {

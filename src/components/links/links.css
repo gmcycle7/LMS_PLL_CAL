@@ -22,3 +22,32 @@ a.c-chref:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 4px;
 }
+
+/* 深連結指到 Beginner 收起的段落時的提示（GateRevealHint；固定在畫面下方，不佔版面） */
+.c-gatehint {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  z-index: 60;
+  box-sizing: border-box;
+  width: min(92vw, 600px);
+  padding: 10px 14px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-left: 4px solid var(--warn);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.18);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.c-gatehint-text {
+  margin: 0 0 8px;
+}
+.c-gatehint-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}

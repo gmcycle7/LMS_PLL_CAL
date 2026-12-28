@@ -272,7 +272,14 @@ export function HandCalc({ def, initialMode = 'steps', compact }: HandCalcProps)
                   <div className="c-step-tex">
                     <TexBlock>{s.tex}</TexBlock>
                   </div>
-                  <div className="c-step-why">{mathText(s.why)}</div>
+                  <div className="c-step-why">
+                    {s.claim && (
+                      <span className="c-step-claim" data-claim={s.claim}>
+                        <ClaimTag kind={s.claim} />
+                      </span>
+                    )}
+                    {mathText(s.why)}
+                  </div>
                 </li>
               ))}
             </ol>

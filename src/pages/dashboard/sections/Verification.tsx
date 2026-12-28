@@ -1,11 +1,10 @@
 import { memo, useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import { TestBadge, TEST_STATUS_LABEL, type TestStatus } from '@/components'
+import { accessibleText, TestBadge, TEST_STATUS_LABEL, type TestStatus } from '@/components'
 import { computePreviews, evenNTie } from '../previews'
-import { SEVERITIES, SEVERITY_LABEL, summarizeErrata, summarizeTests, type Severity } from '../summaries'
+import { SEV_COLOR, SEVERITIES, SEVERITY_LABEL, summarizeErrata, summarizeTests } from '../summaries'
 import { Rich, verificationPath } from '../ui'
 
-const SEV_COLOR: Record<Severity, string> = { high: 'var(--danger)', medium: 'var(--warn)', low: 'var(--info)' }
 const STATUS_ORDER: TestStatus[] = ['pass', 'partial', 'fail', 'missing']
 
 /** 高嚴重度勘誤的一句話摘要（依 errata.json 的 id；未列者顯示原始位置描述）。$…$ 為 TeX；數字由 previews 即時計算。 */
@@ -56,7 +55,7 @@ export const VerificationPanel = memo(function VerificationPanel() {
           <ul className="small" style={{ marginTop: 0 }}>
             {errata.high.map((e) => (
               <li key={e.eid}>
-                <Link to={verificationPath(e.eid)} title={e.correction}>
+                <Link to={verificationPath(e.eid)} title={accessibleText(e.correction)}>
                   {e.eid}
                 </Link>{' '}
                 {e.area}：<Rich text={highShort(e.id) ?? e.location} />

@@ -1390,3 +1390,11 @@ button.c-badge.dash-chip:hover {
 .dash-ch-rt-cell {
   white-space: nowrap;
 }
+/* 章節卡／章節表上的思考題進度（只在有作答時才有這個元素） */
+.dash-ch-quiz {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}

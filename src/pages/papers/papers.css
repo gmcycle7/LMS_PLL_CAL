@@ -69,12 +69,12 @@
   display: inline;
   font-size: 0.85rem;
 }
-.papers-erratum-tag {
-  /* 外觀由 Badge 的 erratum variant 決定（components.css） */
+a.papers-erratum-tag {
+  /* 外觀由 Badge 的 erratum variant 決定（components.css）；依嚴重度換色交給 links/erratumLink.css 的 a.c-erratum-link[data-severity] */
   margin: 0 4px 0 2px;
   text-decoration: none;
 }
-.papers-erratum-tag:hover {
+a.papers-erratum-tag:hover {
   text-decoration: underline;
 }
 .papers-erratum-text {

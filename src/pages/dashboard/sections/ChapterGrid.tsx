@@ -2,6 +2,7 @@ import { memo, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { ModelLevel, ScrollRegion, TestBadge, badgeClass, revealAnchor } from '@/components'
 import { chapterFrameMeta } from '@/app/chapterMeta'
+import { useQuizStats } from '@/app/quizProgress'
 import { GROUP_LABEL, PAGES, type PageGroup } from '@/app/registry'
 import { MODES, MODE_SHORT, useSettings } from '@/app/settings'
 import { CHAPTER_META, conditionsForPage, questionsForPage } from '../data'
@@ -29,6 +30,24 @@ function ReadingTimes({ pageId, compact = false }: { pageId: string; compact?: b
         </span>
       ))}
       {compact && <span className="dash-ch-rt-unit">分</span>}
+    </span>
+  )
+}
+
+/**
+ * 這一章的思考題進度：「思考題 2/5（答對 1）」。只在有作答時顯示（還沒答過就不佔位，章節卡不必多一行「0/5」）；
+ * 分母是該頁最後一次掛載時有幾題（quizProgress 的 quizset；讀者還沒去過那一頁時沒有分母，只顯示已答幾題）。
+ * 資料來源和 Backbone 的「本章思考題」同一份（useQuizStats），作答後同一分頁內即時更新。
+ */
+export function ChapterQuiz({ page }: { page: string }) {
+  const q = useQuizStats(page)
+  if (q.answered === 0) return null
+  const denom = q.total > 0 ? `/${q.total}` : ''
+  return (
+    <span className="dash-ch-quiz" data-page={page} data-quiz={`${q.answered}${denom}`}>
+      思考題 {q.answered}
+      {denom}
+      {q.correct > 0 ? `（答對 ${q.correct}）` : ''}
     </span>
   )
 }
@@ -79,7 +98,10 @@ function ChapterTable({ progress }: { progress: Progress }) {
                           {p.nav}
                         </Link>
                       </td>
-                      <td className="dash-ch-line">{meta ? <Rich text={meta.summary} /> : p.title}</td>
+                      <td className="dash-ch-line">
+                        {meta ? <Rich text={meta.summary} /> : p.title}
+                        <ChapterQuiz page={p.id} />
+                      </td>
                       <td className="dash-ch-rt-cell">
                         <ReadingTimes pageId={p.id} compact />
                       </td>
@@ -150,6 +172,7 @@ export const ChapterGrid = memo(function ChapterGrid({ progress, compact = false
                       {nErr > 0 && ` · 相關勘誤 ${nErr} 項`}
                     </div>
                     <ReadingTimes pageId={p.id} />
+                    <ChapterQuiz page={p.id} />
                     {meta && meta.levels.length > 0 && (
                       <div className="dash-badges">
                         {meta.levels.map((l) => (

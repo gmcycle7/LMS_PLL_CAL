@@ -6,6 +6,7 @@ import { formulaById } from './formulas'
 import { handcalc } from './handcalcs'
 import { pageById } from '@/app/registry'
 import { useSettings, type LearningMode } from '@/app/settings'
+import { erratumIndexEntry } from '@/data/errataIndex'
 
 export const r = String.raw
 
@@ -34,11 +35,19 @@ export function erratumHref(id: string): string {
   return `#/verification?e=${encodeURIComponent(id)}`
 }
 
-/** 「勘誤 Exx」小標記：連到驗證頁（#/verification）的該項勘誤。用純 <a>，不依賴 router context。 */
+/** 「勘誤 Exx」小標記：連到驗證頁（#/verification）的該項勘誤。用純 <a>，不依賴 router context。顏色依嚴重度（c-erratum-link + data-severity，全站同一套）。 */
 export function ErratumNote({ id, children }: { id: string; children?: ReactNode }) {
+  const rec = erratumIndexEntry(id)
   return (
     <span className="papers-erratum">
-      <a href={erratumHref(id)} className={badgeClass('erratum', 'papers-erratum-tag')} data-erratum={id} title={`本站與規格書不同之處，見驗證頁的勘誤 ${id}`}>
+      <a
+        href={erratumHref(id)}
+        className={badgeClass('erratum', 'papers-erratum-tag c-erratum-link')}
+        data-erratum={id}
+        data-severity={rec?.severity}
+        data-missing={rec ? undefined : 'true'}
+        title={`本站與規格書不同之處，見驗證頁的勘誤 ${id}`}
+      >
         勘誤 {id}
       </a>
       {children && <span className="papers-erratum-text">{children}</span>}

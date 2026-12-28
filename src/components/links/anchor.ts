@@ -73,6 +73,27 @@ export function openAncestors(el: Element): number {
   return opened
 }
 
+/* ───────────── Beginner 收起的段落（ModeGate 佔位） ───────────── */
+
+/** ModeGate 佔位上的屬性：`data-mode-gate`（有就是佔位）、`data-gate-ids`（這一段裡的 DOM id，空白分隔）、`data-min`（要哪個模式才展開） */
+export const GATE_ATTR = 'data-mode-gate'
+export const GATE_IDS_ATTR = 'data-gate-ids'
+
+/** 頁面上所有的 ModeGate 佔位（= Beginner 模式下被收起來的段落） */
+export function allGatePlaceholders(): HTMLElement[] {
+  if (typeof document === 'undefined') return []
+  return Array.from(document.querySelectorAll<HTMLElement>(`[${GATE_ATTR}]`))
+}
+
+/** 目標 domId 所在的（收起的）ModeGate 佔位；佔位不知道裡面有什麼（沒有 data-gate-ids 命中）就回傳 null */
+export function gatePlaceholderFor(domId: string): HTMLElement | null {
+  for (const el of allGatePlaceholders()) {
+    const ids = (el.getAttribute(GATE_IDS_ATTR) ?? '').split(/\s+/)
+    if (ids.includes(domId)) return el
+  }
+  return null
+}
+
 const FLASH_MS = 2400
 const flashTimers = new WeakMap<Element, number>()
 
@@ -204,14 +225,41 @@ export function revealAnchor(domId: string, opts: RevealOptions = {}): boolean {
   return true
 }
 
+/** 「找不到目標」的原因：gated = 目標在 Beginner 收起的 ModeGate 佔位裡（立刻知道）；timeout = 等到逾時仍沒有 */
+export type RevealMissReason = 'gated' | 'timeout'
+
+export interface RevealMiss {
+  domId: string
+  reason: RevealMissReason
+  /** 網址上的定位參數（?f=／?a=）；不是從網址來的呼叫沒有 */
+  param?: 'f' | 'a'
+  value?: string
+}
+
+export interface WaitRevealOptions {
+  /** 最長等待時間（ms，預設 6000） */
+  timeoutMs?: number
+  /** 輪詢間隔（ms，預設 100） */
+  intervalMs?: number
+  /** 找到並捲過去之後 */
+  onReveal?: () => void
+  /**
+   * 找不到目標時：目標在收起的 ModeGate 佔位裡（reason='gated'，第一次輪詢就會發現）或等到逾時（'timeout'）。
+   * 回傳 false = 「我沒處理」：gated 時繼續等到逾時，逾時時不影響結果；沒有給這個選項就不做 gated 偵測，只是逾時後安靜結束。
+   */
+  onMiss?: (reason: RevealMissReason) => boolean | void
+}
+
 /**
  * 等 domId 出現（章節是 lazy 載入、圖表晚一點才畫）再捲過去；回傳取消函式。
  * 捲動之後的位置校正與 scrollToElement 相同（見 settleScroll）。
+ * 給 onMiss 時，目標在收起的 ModeGate 佔位裡會立刻通知（不必等逾時），逾時也會通知。
  */
-export function waitAndReveal(domId: string, opts: { timeoutMs?: number; intervalMs?: number; onReveal?: () => void } = {}): () => void {
+export function waitAndReveal(domId: string, opts: WaitRevealOptions = {}): () => void {
   const timeoutMs = opts.timeoutMs ?? 6000
   const intervalMs = opts.intervalMs ?? 100
   const t0 = Date.now()
+  let gatedTold = false
   let interval: number | null = null
   let first: number | null = null
   const cancel = () => {
@@ -228,11 +276,34 @@ export function waitAndReveal(domId: string, opts: { timeoutMs?: number; interva
       opts.onReveal?.()
     } else if (Date.now() - t0 > timeoutMs) {
       cancel()
+      opts.onMiss?.('timeout')
+    } else if (opts.onMiss && !gatedTold && gatePlaceholderFor(domId)) {
+      gatedTold = true
+      if (opts.onMiss('gated') !== false) cancel()
     }
   }
   interval = window.setInterval(tick, intervalMs)
   first = window.setTimeout(tick, 0)
   return cancel
+}
+
+/* ───────────── 找不到目標時的通知（GateRevealHint 訂閱） ───────────── */
+
+const missListeners = new Set<(miss: RevealMiss) => boolean>()
+
+/** 訂閱「照網址／連結跳轉卻找不到目標」；listener 回傳 true 表示它接手處理了（例如顯示了提示）。回傳取消訂閱。 */
+export function onRevealMiss(listener: (miss: RevealMiss) => boolean): () => void {
+  missListeners.add(listener)
+  return () => {
+    missListeners.delete(listener)
+  }
+}
+
+/** 通知所有訂閱者；有人接手就回傳 true（呼叫端就不用自己再顯示「找不到」的提示） */
+export function notifyRevealMiss(miss: RevealMiss): boolean {
+  let handled = false
+  for (const fn of missListeners) if (fn(miss)) handled = true
+  return handled
 }
 
 /* ───────────── 載入時照網址的 ?f= / ?a= 捲動 ───────────── */
@@ -283,7 +354,11 @@ export function revealFromRoute(route: string, filter?: RevealFilter): (() => vo
   const mine = { key, gen: navGen }
   handled = mine
   let revealed = false
-  const cancelWait = waitAndReveal(domId, { onReveal: () => (revealed = true) })
+  const cancelWait = waitAndReveal(domId, {
+    onReveal: () => (revealed = true),
+    // 目標在 Beginner 收起的段落裡：通知提示元件（沒有人接手就繼續等到逾時，行為和以前一樣）
+    onMiss: (reason) => notifyRevealMiss({ domId, reason, param: f ? 'f' : 'a', value: (f ?? a) as string }),
+  })
   return () => {
     cancelWait()
     // 還沒捲到就被取消（React StrictMode 在開發模式會把 effect 掛上、拆掉、再掛一次）：把「已處理」讓出來，下一次呼叫才會真的捲

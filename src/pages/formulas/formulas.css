@@ -274,21 +274,10 @@
 }
 
 /* ───────────── 勘誤、頁面、公式連結 ───────────── */
+/* 勘誤徽章的顏色（依嚴重度）完全交給 links/erratumLink.css 的 a.c-erratum-link[data-severity]（全站同一套，
+   src/components/links/erratumSeverity.test.ts 守住）；這一頁不再有自己的 .fr-sev-* 規則。 */
 .fr-erratum {
-  /* 尺寸與框線由 Badge 的 erratum variant 決定（components.css）；這裡只依嚴重度換色 */
   text-decoration: none;
-}
-.fr-erratum.fr-sev-high {
-  --b-fg: var(--danger);
-  --b-bd: var(--danger);
-}
-.fr-erratum.fr-sev-low {
-  --b-fg: var(--text-muted);
-  --b-bd: var(--border-strong);
-}
-.fr-erratum:hover {
-  --b-bg: var(--warn-soft);
-  text-decoration: underline;
 }
 .fr-page-link,
 .fr-formula-link {
