@@ -133,3 +133,11 @@ try {
   rmSync(profileDir, { recursive: true, force: true })
 }
 if (args.json) writeFileSync(args.json, JSON.stringify(all, null, 1))
+if (args.strict !== undefined) {
+  // CI（layout-audit.yml）：沒有用途的捲軸都算失敗；加了 --formulas 時，桌機上要橫向捲動的獨立公式也算
+  const wide = args.formulas !== undefined && args.viewport !== 'mobile' ? all.filter((r) => r.kind === 'ok' && /katex-display/.test(r.where) && r.dx > 0) : []
+  const bad = [...all.filter((r) => r.kind !== 'ok'), ...wide]
+  console.log(`\n--strict：${routes.length} 頁，${bad.length} 個有問題`)
+  for (const r of bad) console.log(`  ✗ ${r.route} ${r.kind === 'ok' ? 'WIDE-FORMULA' : r.kind} x+${r.dx} y+${r.dy}「${r.text}」`)
+  if (bad.length > 0) process.exitCode = 1
+}

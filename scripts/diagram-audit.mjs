@@ -110,3 +110,17 @@ try {
   rmSync(profileDir, { recursive: true, force: true })
 }
 if (args.json) writeFileSync(args.json, JSON.stringify(all, null, 1))
+if (args.strict !== undefined) {
+  // CI（layout-audit.yml）：桌機上不該有超出、畫不出來、太高或縮到看不清楚的圖
+  const maxHeight = Number(args['max-height'] ?? 900)
+  const minScale = Number(args['min-scale'] ?? 0.8)
+  const bad = all.flatMap((r) => {
+    const h = Math.round(Number(String(r.natural ?? '').split('x')[1]) * (r.scale ?? 1))
+    const why = [r.error && `ERROR ${r.error}`, r.unsupported && 'UNSUPPORTED-MARKDOWN', args.viewport !== 'mobile' && r.overflow > 0 && `超出 ${r.overflow}px`, h > maxHeight + 1 && `高 ${h}px > ${maxHeight}`, args.viewport !== 'mobile' && r.scale < minScale && `縮放 ×${r.scale} < ${minScale}`].filter(Boolean)
+    return why.length > 0 ? [`${r.route} 第 ${r.i} 張：${why.join('、')}　${r.caption}`] : []
+  })
+  if (all.length === 0) bad.push('一張圖都沒有量到（頁面沒開成功？）')
+  console.log(`\n--strict：${all.length} 張，${bad.length} 張有問題`)
+  for (const b of bad) console.log(`  ✗ ${b}`)
+  if (bad.length > 0) process.exitCode = 1
+}

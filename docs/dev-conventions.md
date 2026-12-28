@@ -367,8 +367,8 @@ npm run dev          # 另一個終端機；預設 http://localhost:5173（腳�
 | 腳本 | 用途 | 旗標（括號內是預設值） |
 |---|---|---|
 | `screenshots.mjs` | 截圖，PNG 用來**親眼看**：文字有沒有被切掉或重疊、連線有沒有不必要的交叉、淺深色主題、手機版 | `--base`（`http://localhost:5173`）、`--out`（`outputs/shots`）、`--routes`（`/`）、`--theme light,dark`（`light`）、`--viewport desktop,mobile,wide,xwide`（`desktop`；`xwide` = 1720×950，頁內目錄才會變成右側欄）、`--mode beginner\|engineer\|research`（`engineer`）、`--shots`（`top`）、`--only 3,7`（序號從 1 起算，與 diagram-audit 相同）、`--chrome` |
-| `diagram-audit.mjs` | 量每張方塊圖的自然寬×高、縮放倍率、超出版面的寬度；標出畫不出來（ERROR）與 `Unsupported markdown` | `--base`、`--routes`、`--viewport desktop\|mobile`（`desktop`）、`--mode`（`research`）、`--json <檔>`、`--chrome` |
-| `scroll-audit.mjs` | 找出所有真的會出現捲軸的區塊並分類（見下） | `--base`、`--routes`、`--viewport desktop\|mobile`（`desktop`）、`--mode`（`research`）、`--formulas`（另外列出比欄位寬的獨立公式）、`--json <檔>`、`--chrome` |
+| `diagram-audit.mjs` | 量每張方塊圖的自然寬×高、縮放倍率、超出版面的寬度；標出畫不出來（ERROR）與 `Unsupported markdown` | `--base`、`--routes`、`--viewport desktop\|mobile`（`desktop`）、`--mode`（`research`）、`--json <檔>`、`--chrome`、`--strict`（有超出、ERROR、UNSUPPORTED，或畫出來高於 `--max-height`（900）、縮放小於 `--min-scale`（0.8）的圖就以結束碼 1 結束）、`--chrome`（Chrome 執行檔）|
+| `scroll-audit.mjs` | 找出所有真的會出現捲軸的區塊並分類（見下） | `--base`、`--routes`、`--viewport desktop\|mobile`（`desktop`）、`--mode`（`research`）、`--formulas`（另外列出比欄位寬的獨立公式）、`--json <檔>`、`--chrome`、`--strict`（有 DIAGRAM／TINY／VERT，或加了 `--formulas` 時桌機上有過寬的公式，就以結束碼 1 結束）、`--chrome`|
 | `reading-time.mjs` | 量每章在三種學習模式下看得到的內容量（中文字數、獨立公式、圖、實驗），算閱讀時間並印出可貼回 `chapterMeta.ts` 的 `reading` 物件（§1.4） | `--base`（`http://localhost:5173`）、`--routes`（全部 17 個章節頁）、`--modes beginner,engineer,research`（三種）、`--out`（`outputs/reading-time.json`）、`--chrome` |
 | `dom-eval.mjs` | 開一頁、等方塊圖畫完，在頁面裡執行一段 JS 並印出回傳值（量元素數量、文字、尺寸） | `node scripts/dom-eval.mjs <網址> '<JS 函式主體>' [mobile]`；網址要含 hash（`http://localhost:5173/#/ch/05`），**要 `return` 結果**（內容會包在 `async` 函式裡），不設定學習模式 |
 
@@ -429,6 +429,7 @@ node scripts/dom-eval.mjs 'http://localhost:5173/#/ch/05' 'return document.query
 | `ci.yml` 的 `unit` job | PR、push 到 main | `npx vitest run --project node`（`src/**/*.test.ts`，約 129 檔、2,800 項） | 是（`ci-ok` 彙整） |
 | `jsdom-tests.yml` | push 到 main、每週一 03:00 UTC、`workflow_dispatch` | `npx vitest run --project jsdom --shard=i/4 --maxWorkers=2`（`src/**/*.test.tsx`，約 150 檔、3,677 項，4 個 shard 平行，每個 `timeout-minutes: 30`） | 否（不擋 PR，也不擋部署：`deploy.yml` 只等 `ci.yml`） |
 | `verify-status.yml` | 每週一 02:00 UTC、`workflow_dispatch` | node project、jsdom 的 4 個 shard 與 pytest 各一個 job 平行跑，最後一個 job 用 `verify.mjs --no-run --strict --expect-reports=5` 合併報告並比對 `src/data/verification-status.json` | 否 |
+| `layout-audit.yml` | 改到畫面的 PR、每週一 04:00 UTC、`workflow_dispatch` | 用真的 Chrome 開正式建置，27 頁分 10 組平行跑 `diagram-audit.mjs --strict` 與 `scroll-audit.mjs --strict`（桌機加手機） | 否（版面退步會亮紅燈，但不擋部署） |
 
 - **為什麼 jsdom 不擋 PR**：整章 smoke test 一次渲染上千個 KaTeX、Mermaid、手算題與 inline worker，單一測試的逾時設在 120–600 s，GitHub runner 只有 2–4 vCPU；擋 PR 會讓每個 PR 等很久，還會因逾時偶發失敗。改成 push 到 main 之後與每週各跑一次，壞掉時下一輪就看得到。穩定幾週之後可以改成 PR 上只跑「有改到的檔案」（`vitest run --changed origin/main --project jsdom`），目前還沒有做。
 - **改了章節或共用元件的 PR**：本機跑 `npx vitest run <相關檔案> --maxWorkers=2`，或到 Actions 頁面手動觸發「jsdom tests」並選你的分支（`workflow_dispatch`）。

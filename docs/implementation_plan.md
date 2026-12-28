@@ -63,4 +63,4 @@ P0–P5 於 2026-10-10 完成。之後追加並已完成的項目（不在原計
 
 目前站內的規模（本節與 README 的數量由 `src/data/docsFacts.test.ts` 核對）：27 個頁面、424 條有 ID 的公式、237 個 preset、182 題帶入手算、49 項勘誤。
 
-最近一次完整驗證（2026-10-19，wave 5）：Vitest 301 檔 7,195 項全過；pytest 204 + 136 項全過；`npm run verify` 18／18 pass；typecheck、lint、build 與 bundle 預算通過。未完成與限制見 `docs/assumptions.md` §4。
+最近一次完整驗證（2026-12-29，wave 6）：Vitest 313 檔 7,309 項全過；pytest 204 + 136 項全過；`npm run verify` 18／18 pass；typecheck、lint、build 與 bundle 預算通過。未完成與限制見 `docs/assumptions.md` §4。

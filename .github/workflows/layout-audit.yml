@@ -1,0 +1,86 @@
+name: Layout audit
+
+# 用真的 Chrome 開正式建置，量每一頁的版面（jsdom 量不到寬高）：
+#   - diagram-audit.mjs --strict：方塊圖不可超出版面、不可高於 900 px、縮放不可小於 0.8、不可畫不出來
+#   - scroll-audit.mjs  --strict：沒有用途的捲軸（圖裡面的、只捲幾個像素的、只捲一兩行的）與桌機上過寬的獨立公式
+# 不擋部署（deploy.yml 只等 ci.yml）；紅燈代表有頁面的版面退步，摘要最後會列出是哪一頁的哪一個。
+# 判準與修法見 docs/dev-conventions.md §8、§12。
+on:
+  pull_request:
+    paths: ['src/**', 'plugins/**', 'index.html', 'vite.config.ts', 'package-lock.json', 'scripts/*-audit.mjs', '.github/workflows/layout-audit.yml']
+  schedule:
+    - cron: '0 4 * * 1' # 每週一 04:00 UTC：Chrome 更新後版面也可能變
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: layout-audit-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: 22
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npx vite build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: layout-dist
+          path: dist
+          retention-days: 3
+
+  audit:
+    name: audit (${{ matrix.routes }})
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        routes:
+          - /,/ch/00,/models,/verification
+          - /ch/01,/ch/02,/workbook
+          - /ch/03,/ch/04,/gallery
+          - /ch/05,/ch/06,/papers
+          - /ch/07,/ch/08,/roadmap
+          - /ch/09,/ch/10,/formulas
+          - /ch/11,/ch/11b,/lab
+          - /ch/12,/ch/13
+          - /ch/14,/signoff
+          - /case/sspll
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      # 沒有中文字型時中文會變成寬度不同的方框，量到的版面就不對
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
+      - uses: actions/download-artifact@v4
+        with:
+          name: layout-dist
+          path: dist
+      - name: Serve the production build
+        run: |
+          npx vite preview --port 4173 --strictPort > preview.log 2>&1 &
+          timeout 60 sh -c 'until curl -sf -o /dev/null http://localhost:4173/; do sleep 1; done'
+      - name: Diagrams (desktop)
+        run: node scripts/diagram-audit.mjs --strict --base http://localhost:4173 --chrome "$(which google-chrome)" --routes "${{ matrix.routes }}"
+      - name: Scrollbars and wide formulas (desktop)
+        if: ${{ !cancelled() }}
+        run: node scripts/scroll-audit.mjs --strict --formulas --base http://localhost:4173 --chrome "$(which google-chrome)" --routes "${{ matrix.routes }}"
+      - name: Scrollbars (mobile)
+        if: ${{ !cancelled() }}
+        run: node scripts/scroll-audit.mjs --strict --viewport mobile --base http://localhost:4173 --chrome "$(which google-chrome)" --routes "${{ matrix.routes }}"
