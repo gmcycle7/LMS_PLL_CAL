@@ -59,9 +59,9 @@ function outsideMath(chart: string): string {
 beforeAll(installMermaidSvgShim)
 
 describe('Ch11b 方塊圖：登錄表與圖號', () => {
-  it('6 張圖，id 唯一、每張都有 section、title 與 caption；圖號依順序；匯出的常數名稱存在', () => {
-    expect(CH11B_DIAGRAMS).toHaveLength(6)
-    expect(new Set(CH11B_DIAGRAMS.map((d) => d.id)).size).toBe(6)
+  it('7 張圖，id 唯一、每張都有 section、title 與 caption；圖號依順序；匯出的常數名稱存在', () => {
+    expect(CH11B_DIAGRAMS).toHaveLength(7)
+    expect(new Set(CH11B_DIAGRAMS.map((d) => d.id)).size).toBe(7)
     CH11B_DIAGRAMS.forEach((d, i) => {
       expect(figLabel(d.id)).toBe(`圖 11b-${i + 1}`)
       expect(d.section.startsWith('ch11b-')).toBe(true)
@@ -69,7 +69,7 @@ describe('Ch11b 方塊圖：登錄表與圖號', () => {
       expect(d.caption.length).toBeGreaterThan(20)
       expect((D as Record<string, unknown>)[d.name]).toBe(d.chart)
     })
-    expect(CH11B_DIAGRAMS.map((d) => d.section)).toEqual(['ch11b-model', 'ch11b-folding', 'ch11b-structures', 'ch11b-structures', 'ch11b-identifiability', 'ch11b-synthesis'])
+    expect(CH11B_DIAGRAMS.map((d) => d.section)).toEqual(['ch11b-model', 'ch11b-model', 'ch11b-folding', 'ch11b-structures', 'ch11b-structures', 'ch11b-identifiability', 'ch11b-synthesis'])
   })
 
   it('系統地圖的主角：DTC、PD、DSM、餘數、comparator、GMAC、accumulator 都是存在的方塊', () => {
@@ -111,7 +111,7 @@ describe('Ch11b 方塊圖：真的用 mermaid 畫出來', () => {
 })
 
 describe('Ch11b 方塊圖：連線與數字和模型一致', () => {
-  it('INL 模型（圖 11b-1）：REF → DTC → PD，DIV → PD（−），PD → e[n] → comparator 與 loop filter；regressor 產生器與向量 GMAC；回授路徑沒有 DTC', async () => {
+  it('INL 模型（圖 11b-1）：REF → DTC → PD，DIV → PD（−），PD → e[n] → comparator 與 loop filter；回授路徑沒有 DTC', async () => {
     const f = await parseFlow(D.CHART_INL_MODEL)
     expect(f.has('REF', 'DTC')).toBe(true)
     expect(f.has('GC', 'DTC')).toBe(true)
@@ -122,10 +122,6 @@ describe('Ch11b 方塊圖：連線與數字和模型一致', () => {
     expect(f.has('PD', 'E')).toBe(true)
     expect(f.has('E', 'Q')).toBe(true)
     expect(f.has('E', 'LF')).toBe(true)
-    expect(f.has('Q', 'GMAC')).toBe(true)
-    expect(f.has('REG', 'GMAC')).toBe(true)
-    expect(f.has('GMAC', 'UPD')).toBe(true)
-    expect(f.has('UPD', 'IC')).toBe(true)
     expect(f.has('DSM', 'DIV')).toBe(true)
     expect(f.has('DIV', 'DTC')).toBe(false)
     expect(f.has('VCO', 'DTC')).toBe(false)
@@ -135,7 +131,24 @@ describe('Ch11b 方塊圖：連線與數字和模型一致', () => {
     expect(f.nodes.get('E')).toContain('(a - w) x + d(x) - c(x) + b + v')
   })
 
-  it('折返路徑（圖 11b-2）：u → 整形 → x → 線性／二次分岔；二次項的數字 = 2ΣR²、精確式', async () => {
+  it('INL 校正迴路（圖 11b-2）：e[n] → comparator 與 regressor 產生器 → 向量 GMAC → θ 更新 → INL corrector → DTC', async () => {
+    const f = await parseFlow(D.CHART_INL_LMS)
+    for (const [a, b] of [
+      ['E', 'Q'],
+      ['DSM', 'REG'],
+      ['Q', 'GMAC'],
+      ['REG', 'GMAC'],
+      ['GMAC', 'UPD'],
+      ['UPD', 'IC'],
+      ['IC', 'DTC'],
+    ])
+      expect(f.has(a, b), `${a} → ${b}`).toBe(true)
+    expect(f.into('GMAC')).toEqual(['Q', 'REG'])
+    expect(f.nodes.get('E')).toContain('e[n]')
+    expect(f.nodes.get('Q')).toContain('q = \\operatorname{sign}(e)')
+  })
+
+  it('折返路徑（圖 11b-3）：u → 整形 → x → 線性／二次分岔；二次項的數字 = 2ΣR²、精確式', async () => {
     const f = await parseFlow(D.CHART_FOLDING_PATH)
     expect(f.has('U', 'NTF')).toBe(true)
     expect(f.has('NTF', 'X')).toBe(true)
@@ -153,7 +166,7 @@ describe('Ch11b 方塊圖：連線與數字和模型一致', () => {
     expect(f.nodes.get('NTF')).toContain('[-\\tfrac12, 1, -\\tfrac12]')
   })
 
-  it('分段迴路（圖 11b-3，直向）：x → 選段 → regressor → GMAC → 累加 → mux → DTC → e → comparator → GMAC（迴路閉合）', async () => {
+  it('分段迴路（圖 11b-4，直向）：x → 選段 → regressor → GMAC → 累加 → mux → DTC → e → comparator → GMAC（迴路閉合）', async () => {
     const f = await parseFlow(D.CHART_PIECEWISE_LOOP)
     for (const [a, b] of [
       ['X', 'SEG'],
@@ -172,7 +185,7 @@ describe('Ch11b 方塊圖：連線與數字和模型一致', () => {
     expect(f.nodes.get('DTC')).toContain('T_0 - w_k \\cdot x + d(x)')
   })
 
-  it('三種結構（圖 11b-4）：三條互不相連的直向鏈（三欄）各 3 個節點，沒有 subgraph；λ 與 τ 的數字 = 模型', async () => {
+  it('三種結構（圖 11b-5）：三條互不相連的直向鏈（三欄）各 3 個節點，沒有 subgraph；λ 與 τ 的數字 = 模型', async () => {
     const f = await parseFlow(D.CHART_STRUCTURES)
     expect(f.subgraphs).toEqual([])
     expect(f.nodes.size).toBe(9)
@@ -197,7 +210,7 @@ describe('Ch11b 方塊圖：連線與數字和模型一致', () => {
     expect(NUM.condMono).toBeLessThan(68)
   })
 
-  it('Gauge（圖 11b-5）：三個 subgraph 都從 E 出發、都收到 FIX；修法是綠色', async () => {
+  it('Gauge（圖 11b-6）：三個 subgraph 都從 E 出發、都收到 FIX；修法是綠色', async () => {
     const f = await parseFlow(D.CHART_GAUGE)
     expect(f.subgraphs.map((s) => s.id)).toEqual(['G1', 'G2', 'G3'])
     for (const g of ['G1', 'G2', 'G3']) {
@@ -209,7 +222,7 @@ describe('Ch11b 方塊圖：連線與數字和模型一致', () => {
     expect(f.nodes.get('A2')).toContain('\\lambda_{\\min} = 0')
   })
 
-  it('手算流程（圖 11b-6）：① → ②／③ → ④ → ⑤ → ⑥，與 HC-11B.5 的步驟順序一致', async () => {
+  it('手算流程（圖 11b-7）：① → ②／③ → ④ → ⑤ → ⑥，與 HC-11B.5 的步驟順序一致', async () => {
     const f = await parseFlow(D.CHART_HANDCALC_FLOW)
     for (const [a, b] of [
       ['S1', 'S2'],

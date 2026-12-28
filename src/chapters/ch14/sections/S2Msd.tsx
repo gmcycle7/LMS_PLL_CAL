@@ -314,7 +314,7 @@ e[n]&=c\delta_k x[n]+s\delta_{k-1}x[n-1]+v[n]\\
       </p>
       <Diagram chart={CHART_E48_REGIMES} caption="先判斷誤差落在哪一區，再決定用哪條公式：綠色可以用線性公式，紅色只能用 slew-limited 估計或 Monte Carlo。">
         <p>
-          <strong>先看</strong>最上面的菱形：拿誤差 <Tex>{'|\\delta|'}</Tex> 和 comparator 雜訊 <Tex>{'\\sigma_v'}</Tex> 比。綠色的分支是線性區，F-14.3 可以直接用；紅色的分支是 slew-limited 區，每個 block 最多只能移動{' '}
+          <strong>先看</strong>最上面的六角形：拿誤差 <Tex>{'|\\delta|'}</Tex> 和 comparator 雜訊 <Tex>{'\\sigma_v'}</Tex> 比。綠色的分支是線性區，F-14.3 可以直接用；紅色的分支是 slew-limited 區，每個 block 最多只能移動{' '}
           <Tex>{'\\mu\\max|x|'}</Tex>，要改用 F-14.5 估 block 數；沒有著色的分支是兩者之間的過渡區，F-14.3 開始低估。<strong>再看</strong>虛線：coarse 階段把誤差拉下來之後，就回到綠色的線性區，Fine／Track 階段才用 F-14.3 設計。
         </p>
         <p>

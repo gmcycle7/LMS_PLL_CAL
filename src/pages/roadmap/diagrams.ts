@@ -52,7 +52,7 @@ export const CHART_SIX_CONDITIONS = conditionsChart()
  * 上半部產生相鄰 block 相關的雜訊 η_k（block rate，索引 k），下半部是第 12 章的一階校正迴路。
  */
 export const CHART_R1_LOOP = String.raw`flowchart TB
-  XI(["$\xi_k$<br/>白雜訊：各 block 獨立<br/>變異數 1"]) --> DRV["$\times\,\sqrt{1 - \rho^2}\,\sigma_\eta$"]
+  XI(["$\xi_k$：白雜訊<br/>各 block 獨立、變異數 1"]) --> DRV["$\times\,\sqrt{1 - \rho^2}\,\sigma_\eta$"]
   DRV -- "＋" --> S1(("＋"))
   S1 -- "$\eta_{k+1}$" --> Z1["$z^{-1}$"]
   Z1 -- "$\eta_k$" --> RHO["$\times\,\rho$<br/>相鄰 block 的相關"]
@@ -60,23 +60,23 @@ export const CHART_R1_LOOP = String.raw`flowchart TB
   Z1 -- "$\eta_k$" --> MU["$\times\,\mu$<br/>步長"]
   MU -- "$+\,\mu\,\eta_k$" --> S2(("＋"))
   S2 -- "$\delta w_{k+1}$" --> Z2["$z^{-1}$"]
-  Z2 -- "$\delta w_k$" --> PP["$\times\,p$<br/>$p = 1 - \mu K$"]
+  Z2 -- "$\delta w_k$" --> PP["$\times\,p$（$p = 1 - \mu K$）"]
   PP -- "$+\,p\,\delta w_k$" --> S2
   Z2 -- "$\delta w_k$" --> OUT(["係數雜訊<br/>$\sigma_w^2 = E[\delta w_k^2]$"])
   ${FOCUS}
   class RHO focus`
 
-/** §0「怎麼讀狀態」：itemStatus() 的判定順序（明確指定 → 本站已有 → 預覽或待辦 → 未開始）；四種結果都不是 verified。 */
+/** §0「怎麼讀狀態」：itemStatus() 的判定順序（明確指定 → 本站已有 → 預覽或待辦 → 未開始）；四種結果都不是 verified。三個判定節點畫成六角形（菱形疊三層超過 900 px）。 */
 export function statusFlowChart(): string {
   const explicit = ITEMS.filter((it) => it.status !== undefined)
     .map((it) => it.id)
     .join('、')
   return `flowchart TD
-  START(["一個研究項目<br/>和它的子目標清單"]) --> Q0{"資料檔直接指定了狀態？"}
+  START(["一個研究項目<br/>和它的子目標清單"]) --> Q0{{"資料檔直接指定了狀態？"}}
   Q0 -- "是：目前只有 ${explicit}" --> INA["${ITEM_STATUS_LABEL['in-analysis']}"]
-  Q0 -- "否" --> Q1{"有任何子目標是<br/>「${SUB_STATUS_LABEL['on-site']}」？"}
+  Q0 -- "否" --> Q1{{"有任何子目標是<br/>「${SUB_STATUS_LABEL['on-site']}」？"}}
   Q1 -- "有" --> PART["${ITEM_STATUS_LABEL.partial}"]
-  Q1 -- "沒有" --> Q2{"有子目標是<br/>「${SUB_STATUS_LABEL.preview}」<br/>或「${SUB_STATUS_LABEL.pending}」？"}
+  Q1 -- "沒有" --> Q2{{"有子目標是<br/>「${SUB_STATUS_LABEL.preview}」<br/>或「${SUB_STATUS_LABEL.pending}」？"}}
   Q2 -- "有" --> PEND["${ITEM_STATUS_LABEL.pending}"]
   Q2 -- "沒有" --> NS["${ITEM_STATUS_LABEL['not-started']}"]
   INA --> NOV["四種狀態都不是 verified<br/>研究項目沒有 T-id"]
@@ -92,7 +92,6 @@ export const CHART_STATUS_FLOW = statusFlowChart()
 /** §1：研究題目之間的依賴（R6 → R1 表示「R6 的結果是 R1 的輸入」；規劃用，非驗證結果）。 */
 export const DEPENDENCY_CHART = `flowchart TB
   R6["R6<br/>Comparator 非理想"] --> R1["R1<br/>有色 GMAC 雜訊"]
-  R1 --> R2["R2<br/>Cyclostationary"]
   R7["R7<br/>事件級 PLL"] --> R2
   R7 --> SS["SSPLL<br/>GOS / PHOS 極性"]
   R5["R5<br/>Training sequence"] --> SS
@@ -101,6 +100,7 @@ export const DEPENDENCY_CHART = `flowchart TB
   R8 --> R3["R3<br/>量化 / limit cycle"]
   R2 --> R10["R10<br/>規格反推"]
   R1 --> R10
+  R1 --> R2["R2<br/>Cyclostationary"]
   SS --> R10
   R9["R9<br/>RTL bit-true / AMS"] --> R10
   R3 --> R10`

@@ -1,6 +1,6 @@
 import { Callout, ClaimTag, ModeGate, ModelLevel, Section, SourceTag, Tex, TexBlock, ChRef, ErratumLink } from '@/components'
 import { ChLink, Diagram, md, Question } from '../common'
-import { PIPELINE_CHART } from '../diagrams'
+import { CHART_CAL_LOOP, PIPELINE_CHART } from '../diagrams'
 
 const T = String.raw
 
@@ -64,21 +64,30 @@ export function S1Intro() {
         <h2 id="lab-s2">2｜整條訊號鏈：九級、兩條路</h2>
         <Section kind="diagram" title="方塊圖" id="lab-chain-diagram">
           <p>
-            先看整條鏈長什麼樣子，再看每一級的式子。箭頭是訊號的流向；標著 <Tex>{'w_{\\mathrm{app}}'}</Tex> 的那條線把校正出來的係數送回 DTC，形成一圈。
+            先看整條鏈長什麼樣子，再看每一級的式子。箭頭是訊號的流向。一張圖放不下，所以分成兩張：第一張是第 1–4 級與第 9 級（同一個 DTC 殘差分兩條路），第二張是校正迴路的第 5–8 級；標著 <Tex>{'w_{\\mathrm{app}}'}</Tex> 的那條線把校正出來的係數送回 DTC，兩張接起來形成一圈。
           </p>
           <Diagram
             chart={PIPELINE_CHART}
-            caption="同一個 DTC 殘差（DTC 在 reference 輸入端）分兩條路：藍色那條到 PD 的輸出（high-pass），comparator 取的就是它，是校正迴路看到的；棕色那條經 output transfer（low-pass）到輸出，是使用者看到的。編號對應 Lab 裡的九張 stage 卡片。"
+            caption="同一個 DTC 殘差（DTC 在 reference 輸入端）分兩條路：藍色那條到 PD 的輸出（high-pass），comparator 取的就是它，是校正迴路看到的；棕色那條經 output transfer（low-pass）到輸出，是使用者看到的。編號對應 Lab 裡的九張 stage 卡片，第 5–8 級在下一張圖。"
             ariaLabel="FCW 到輸出端的九級訊號流程圖：DTC 在 reference 輸入端，comparator 的輸入是 PD 的輸出"
           >
             <p>
-              先看 DTC 之後的分岔：同一個 <Tex>{'e_{\\mathrm{DTC}}[n]'}</Tex>（DTC 沒抵銷乾淨的時間誤差）一份送進藍色的 <Tex>{'H_{\\mathrm{PD}}'}</Tex>（第 4 級），一份送進棕色的 <Tex>T</Tex>（第 9
-              級）。校正迴路是藍色那條路接下去的一圈：第 4 → 5 → 6 → 8 → 7 級，再回到第 3 級的 DTC；第 9 級只是「旁觀」，不在迴路裡。
+              先看圖上 DTC 之後的分岔：同一個 <Tex>{'e_{\\mathrm{DTC}}[n]'}</Tex>（DTC 沒抵銷乾淨的時間誤差）一份送進藍色的 <Tex>{'H_{\\mathrm{PD}}'}</Tex>（第 4 級），一份送進棕色的 <Tex>T</Tex>（第 9
+              級）。校正迴路是藍色那條路接下去的一圈（下一張圖：第 4 → 5 → 6 → 8 → 7 級，再回到第 3 級的 DTC）；第 9 級只是「旁觀」，不在迴路裡。
             </p>
             <p>
               這張圖畫的是訊號怎麼流，不是電路怎麼接。電路上 DTC 在 reference 的輸入端（Reference clock → DTC → phase detector），所以 <Tex>{'e_{\\mathrm{DTC}}'}</Tex> 是從 PD 的 reference
               輸入進到主迴路的；回授路徑上只有 divider。第 4 級的輸出 <Tex>{'u_{\\mathrm{pd}}[n]'}</Tex> 就是 <strong>PD 的輸出</strong>——送進 loop filter 的同一個訊號；第 5 級的 comparator 取的是它的正負號（主迴路的接法見 §4.4
               的圖）。
+            </p>
+          </Diagram>
+          <Diagram
+            chart={CHART_CAL_LOOP}
+            caption="校正迴路（第 5–8 級）：comparator 取 PD 的輸出，只留正負號；GMAC 平均一個 block，更新係數後存進 gain register，再回到第 3 級的 DTC。"
+            ariaLabel="校正迴路的第 5 到 8 級方塊圖：PD 的輸出進 1-bit comparator，和 regressor 一起進 GMAC，再更新係數、存進 gain register，回到 DTC"
+          >
+            <p>
+              先看由上到下的一條鏈：第 5 → 6 → 8 → 7 級，最下面接回上一張圖的第 3 級 DTC，所以兩張圖接起來是一圈。圖上另一條進 GMAC 的線是 regressor，來自第 2 級的 code。
             </p>
             <p>
               圖上帶 <Tex>{'[n]'}</Tex> 的訊號每個 comparator sample 更新一次；帶下標 <Tex>k</Tex> 的（<Tex>{'G_k'}</Tex>、<Tex>{'w_k'}</Tex>）每 <Tex>N</Tex> 個 sample 才更新一次。圖上的{' '}

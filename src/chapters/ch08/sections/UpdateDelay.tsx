@@ -238,7 +238,7 @@ export function UpdateDelay() {
       />
       <p className="small">
         {rich(
-          String.raw`讀圖（由左到右就是 $g$ 變大）：先看前兩格——$g$ 很小時，最慢的根在 $z\approx1-g$，和沒有延遲時一樣，$\delta_k$ 單調衰減、不變號。再看中間藍色那格——$g$ 超過門檻（$d=1$ 是 $${fx(delayNoOvershootGain(1), 2)}$，$d=2$ 是 $${fx(delayNoOvershootGain(2), 4)}$；$d=0$ 是 $1$，這時根變成負實數而不是複數）之後，$\delta_k$ 開始正負振盪，但振幅仍然越來越小。最後看紅色兩格——$g=g^{*}(d)$ 時根剛好在單位圓上，圖上的角度 $\omega^{*}=\frac{\pi}{2d+1}$（臨界時那個根在單位圓上的角度）與 $PM_d=0$（$PM_d$ 是含延遲的 phase margin，本節後半會算）就是 F-08.8、F-08.9 的結果（$d=0,1,2$ 時 $g^{*}=${fx(delayCriticalGain(0), 0)},\ ${fx(delayCriticalGain(1), 0)},\ ${fx(delayCriticalGain(2), 3)}$）；再大就發散。`,
+          String.raw`讀圖（由上到下就是 $g$ 變大）：先看前兩格——$g$ 很小時，最慢的根在 $z\approx1-g$，和沒有延遲時一樣，$\delta_k$ 單調衰減、不變號。再看中間藍色那格——$g$ 超過門檻（$d=1$ 是 $${fx(delayNoOvershootGain(1), 2)}$，$d=2$ 是 $${fx(delayNoOvershootGain(2), 4)}$；$d=0$ 是 $1$，這時根變成負實數而不是複數）之後，$\delta_k$ 開始正負振盪，但振幅仍然越來越小。最後看紅色兩格——$g=g^{*}(d)$ 時根剛好在單位圓上，圖上的角度 $\omega^{*}=\frac{\pi}{2d+1}$（臨界時那個根在單位圓上的角度）與 $PM_d=0$（$PM_d$ 是含延遲的 phase margin，本節後半會算）就是 F-08.8、F-08.9 的結果（$d=0,1,2$ 時 $g^{*}=${fx(delayCriticalGain(0), 0)},\ ${fx(delayCriticalGain(1), 0)},\ ${fx(delayCriticalGain(2), 3)}$）；再大就發散。`,
         )}
       </p>
 

@@ -44,12 +44,12 @@ const STYLE = String.raw`
  * 主迴路排在 PD 的正下方，三條回頭的線（校正迴路、回授、虛線）互不交叉；改順序前先截圖確認。
  */
 export const CHART_SIGNAL_FLOW = String.raw`flowchart TB
-  G["GMAC 平均 $G_k$"] --> ACC["LMS accumulator<br/>$w_H$（高解析）"]
-  ACC --> Q["量化策略<br/>A Freeze / B Toggle / C Stochastic<br/>D $\Delta\Sigma$ / E $\Delta\Sigma$+dither"]
-  Q --> REG["6-bit gain register<br/>$y \in \{0, \ldots, 63\}$"]
-  REG --> GC["Gain correction<br/>補償量 $= \Delta_{\mathrm{LSB}} \cdot y \cdot x[n]$"]
+  G["GMAC 平均 $G_k$"] --> ACC["LMS accumulator $w_H$（高解析）"]
+  ACC --> Q["量化策略：A Freeze / B Toggle / C Stochastic / D $\Delta\Sigma$ / E $\Delta\Sigma$+dither"]
+  Q --> REG["6-bit gain register：$y \in \{0, \ldots, 63\}$"]
+  REG --> GC["Gain correction：補償量 $= \Delta_{\mathrm{LSB}} \cdot y \cdot x[n]$"]
   DSM["DSM residue $x[n]$"] --> GC
-  GC --> DTC["DTC（reference 端）<br/>延遲 $= T_0 - \Delta_{\mathrm{LSB}} \cdot y \cdot x[n]$"]
+  GC --> DTC["DTC（reference 端）：延遲 $= T_0 - \Delta_{\mathrm{LSB}} \cdot y \cdot x[n]$"]
   REF["Reference clock"] --> DTC
   DTC --> PD["Phase detector"]
   PD -- "$e_{\mathrm{PD}}[n]$：PD 的輸出" --> CMP["1-bit comparator<br/>$q = \mathrm{sign}(e_{\mathrm{PD}})$"]
@@ -153,7 +153,7 @@ export const CHART_EFB_LOOP = String.raw`flowchart TB
 
 /** 常數 32.4（round-half-up、r[−1] = 0）的週期 5 limit cycle：r 的狀態圖。 */
 export const CHART_LIMIT_CYCLE = String.raw`stateDiagram-v2
-  direction LR
+  direction TB
   state "$r = 0$" as R0
   state "$r = 0.4$" as R1
   state "$r = -0.2$" as R2
@@ -405,10 +405,10 @@ export const CHART_SYNTHESIS_FLOW = String.raw`flowchart TB
  */
 export const CHART_HARDWARE_MAP = String.raw`flowchart TB
   subgraph CAL["校正邏輯（code 更新率）"]
-    LMS["LMS accumulator $w_H$<br/>（$B+F$ bit，$f_u$ domain）"] --> QS["量化策略<br/>$Q_B$ / toggle / PRBS / $\Delta\Sigma$ / dither"]
+    LMS["LMS accumulator $w_H$（$B+F$ bit，$f_u$ domain）"] --> QS["量化策略：$Q_B$ / toggle / PRBS / $\Delta\Sigma$ / dither"]
   end
-  QS -- "6-bit code（CDC：同步 / handshake）" --> REG["DTC gain register<br/>（$f_s$ domain，ZOH $N_{\mathrm{upd}}$）"]
-  REG --> DTC["DTC（reference 端）<br/>延遲 $= T_0 - \Delta_{\mathrm{LSB}} \cdot y \cdot x[n]$"]
+  QS -- "6-bit code（CDC：同步 / handshake）" --> REG["DTC gain register（$f_s$ domain，ZOH $N_{\mathrm{upd}}$）"]
+  REG --> DTC["DTC（reference 端）：延遲 $= T_0 - \Delta_{\mathrm{LSB}} \cdot y \cdot x[n]$"]
   DSM["DSM residue $x[n]$"] --> DTC
   REF["Reference clock"] --> DTC
   DTC --> PD["Phase detector"]

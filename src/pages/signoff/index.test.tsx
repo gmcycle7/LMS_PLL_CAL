@@ -208,7 +208,7 @@ describe('Sign-off 頁（jsdom smoke）', () => {
     expect(tocLast.textContent).toBe('本頁符號表')
   }, 120000)
 
-  it('方塊圖：九張圖各出現一次（依 SIGNOFF_CHARTS 的順序），都有圖說與導讀，並放在對應的公式／逐步推導之前（docs/teaching-style.md §8）', () => {
+  it('方塊圖：十一張圖各出現一次（依 SIGNOFF_CHARTS 的順序），都有圖說與導讀，並放在對應的公式／逐步推導之前（docs/teaching-style.md §8）', () => {
     const { container } = render(wrap(<SignoffPage />))
     const precedes = (x: Element | null, y: Element | null) => !!x && !!y && !!(x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING)
     const figs = Array.from(container.querySelectorAll('figure.c-mermaid')) as HTMLElement[]
@@ -227,7 +227,8 @@ describe('Sign-off 頁（jsdom smoke）', () => {
       return f
     }
     const placed: [string, string, string][] = [
-      ['Sign-off 流程圖', '#so-intro', ''],
+      ['Sign-off 流程圖（前三關）', '#so-intro', ''],
+      ['Sign-off 流程圖（後三關）', '#so-intro', ''],
       ['freeze 加減 Delta', '#so-polarity', '.c-steps'],
       ['證據強度流程圖', '#so-evidence', '.c-steps'],
       ['Corner 判準流程圖', '#so-corner', '.c-steps'],
@@ -235,6 +236,7 @@ describe('Sign-off 頁（jsdom smoke）', () => {
       ['多參數線性化迴路', '#so-mimo', '.c-steps'],
       ['從 gain code 偏差到輸出', '#so-strategy', '.c-steps'],
       ['矽上量測迴圈', '#so-silicon', '.c-steps'],
+      ['矽上量測的儀器側', '#so-silicon', '.c-steps'],
       ['反面測試的流程圖', '#so-negative', '.so-limits'],
     ]
     expect(placed.map(([label]) => fig(label))).toEqual(figs) // 頁面上的順序與 SIGNOFF_CHARTS 相同
@@ -248,8 +250,8 @@ describe('Sign-off 頁（jsdom smoke）', () => {
       for (const t of Array.from(sec.querySelectorAll(next))) expect(precedes(fig(label), t), `${label} 應在 ${next} 之前`).toBe(true)
     }
     const h01 = Array.from(container.querySelectorAll('h2, h3')).find((h) => (h.textContent ?? '').startsWith('0.1 入門版'))
-    expect(precedes(container.querySelector('.so-pillars'), fig('Sign-off 流程圖'))).toBe(true)
-    expect(precedes(fig('Sign-off 流程圖'), h01 ?? null)).toBe(true)
+    expect(precedes(container.querySelector('.so-pillars'), fig('Sign-off 流程圖（前三關）'))).toBe(true)
+    expect(precedes(fig('Sign-off 流程圖（後三關）'), h01 ?? null)).toBe(true)
     // 導讀：圖旁有「先看…」的說明並用 KaTeX 把圖上的名字對回公式
     for (const f of figs) {
       const walk = f.closest('.so-diagram')?.querySelector('.c-chapter-fig-walk')
@@ -257,13 +259,13 @@ describe('Sign-off 頁（jsdom smoke）', () => {
       expect(walk?.querySelector('.katex')).toBeTruthy()
     }
     // 技術審查 R13：六個條件要逐一檢查，但不是互相獨立——單參數、μ > 0 時「穩定」已經包含「極性正確」（0 < g = μK < g_crit(d)）
-    const soWalkEl = fig('Sign-off 流程圖').closest('.so-diagram')?.querySelector('.c-chapter-fig-walk')
-    const soWalk = soWalkEl?.textContent ?? ''
+    const soWalkEls = ['Sign-off 流程圖（前三關）', 'Sign-off 流程圖（後三關）'].map((l) => fig(l).closest('.so-diagram')?.querySelector('.c-chapter-fig-walk'))
+    const soWalk = soWalkEls.map((e) => e?.textContent ?? '').join('\n')
     expect(soWalk).toContain('不是互相獨立')
     expect(soWalk).not.toContain('它們互相獨立')
     expect(soWalk).toContain('單參數')
     expect(soWalk).toContain('前五個都通過，第六個仍可能不過')
-    const soWalkTex = Array.from(soWalkEl?.querySelectorAll('annotation') ?? []).map((a) => a.textContent ?? '')
+    const soWalkTex = soWalkEls.flatMap((e) => Array.from(e?.querySelectorAll('annotation') ?? [])).map((a) => a.textContent ?? '')
     expect(soWalkTex).toContain(String.raw`0<g=\mu K<g_\text{crit}(d)`)
     expect(soWalkTex).toContain(String.raw`g\ge g_\text{crit}(d)`) // 反方向不成立：K > 0 但 g 太大仍不收斂
     // 技術審查 R14：第六關驗收的是「輸出的 jitter 與 spur」（δt 經 T）；σ_δt 是還沒經過 PLL 的 DTC 補償誤差 RMS，不可說成輸出量；
@@ -271,7 +273,7 @@ describe('Sign-off 頁（jsdom smoke）', () => {
     expect(soWalk).toContain('換算到輸出的 jitter 與 spur')
     expect(soWalk).toContain('還沒經過 PLL，不是輸出 jitter')
     expect(soWalk).not.toMatch(/換算到輸出的\s*(\\sigma_\{\\delta t\}|σ)/)
-    expect(soWalk).toContain('第六個菱形要分清楚目標與判準')
+    expect(soWalk).toContain('第六個六角形要分清楚目標與判準')
     expect(soWalk).toContain('這比「改善」窄：沒有和校正前比較')
     // 技術審查 R01：§5.1 的 |B/C| 是線性化的值——comparator 飽和（> 0.3σ_v）時只是線性外推，那種 FCW 也進 keep-out
     const fcwSec = container.querySelector('#so-fcw-noise') as HTMLElement
@@ -370,7 +372,7 @@ describe('Sign-off 頁（jsdom smoke）', () => {
     expect(sec.textContent).not.toMatch(/4\s*GHz|16\s*GHz/)
     expect(sec.querySelectorAll('.c-source-tag, [data-source="illustrative"]').length + (sec.textContent?.includes('illustrative') ? 1 : 0)).toBeGreaterThan(0)
     // 圖、兩個逐步推導、兩題手算、一段程式碼都在這一節；圖在推導之前
-    expect(sec.querySelectorAll('figure.c-mermaid')).toHaveLength(1)
+    expect(sec.querySelectorAll('figure.c-mermaid')).toHaveLength(2) // 數位側、儀器側各一張
     expect(sec.querySelectorAll('.c-steps')).toHaveLength(2)
     expect(sec.querySelectorAll('section.c-handcalc')).toHaveLength(2)
     expect(sec.querySelector('.c-code')).toBeTruthy()

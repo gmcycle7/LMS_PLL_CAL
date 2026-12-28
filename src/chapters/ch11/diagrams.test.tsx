@@ -502,7 +502,7 @@ describe('Ch11 方塊圖：和模型／公式一致', () => {
     expect(g.node('GC').text).toBe('gain correction\n補償量 $w \\cdot x$')
     // reference 端的 DTC 只能延遲：從基準延遲 T_0 往回扣補償量 w·x，INL d(x) 是延遲偏離直線的量；feedback edge 早到 a·x
     expect(g.node('DTC').text).toBe('reference 端的 DTC\n' + String.raw`$t_\mathrm{ref}' = T_0 - w \cdot x + d(x)$`)
-    expect(g.node('DIV').text).toBe('Divider\nfeedback edge 早到\n' + String.raw`$t_\mathrm{fb} = -a \cdot x$`)
+    expect(g.node('DIV').text).toBe('Divider：feedback edge 早到\n' + String.raw`$t_\mathrm{fb} = -a \cdot x$`)
     expect(D.CHART_ERROR_SOURCES).not.toMatch(/DTC 的 delay|校正電路的/)
     // PD 是減法點（reference 減 feedback），其餘來源（b、ε_cc、v）都是 ＋；主迴路的修正 φ 走 divider 那條線（feedback edge 再早到 φ ⇒ e 多一項 ＋φ）
     expect(Object.fromEntries(into('PD').map((e) => [e.from, e.text]))).toEqual({
@@ -582,8 +582,10 @@ describe('Ch11 方塊圖：和模型／公式一致', () => {
     expect(into.map((e) => e.from).sort()).toEqual(['ECC', 'GAIN', 'INL', 'OFF', 'V'])
     for (const e of into) expect(e.text, e.from).toBe('＋')
     expect(g.node('GAIN').text).toContain(String.raw`$(a - w) \cdot x[n]$`)
-    expect(g.node('INL').text).toContain(String.raw`$d(x) = c_2 \cdot x^2 + c_3 \cdot x^3$`)
-    expect(g.node('ECC').text).toContain(String.raw`$\varepsilon_{cc}[n] = \kappa \cdot x[n]$`)
+    expect(g.node('INL').text).toContain('DTC INL $d(x)$') // 版面：式子分成兩行，第二行接著寫等號
+    expect(g.node('INL').text).toContain(String.raw`$= c_2 \cdot x^2 + c_3 \cdot x^3$`)
+    expect(g.node('ECC').text).toContain(String.raw`干擾 $\varepsilon_{cc}[n]$`) // 版面：式子分成兩行
+    expect(g.node('ECC').text).toContain(String.raw`$= \kappa \cdot x[n]$`)
     expect(g.edge('SUM', 'CMP').text).toBe('$e[n]$')
     expect(g.node('CMP').text).toContain(String.raw`$q[n] = \operatorname{sign}(e[n])$`)
     expect(g.node('GMAC').text).toContain(String.raw`$G_k = (1/N) \cdot \sum q[n] \cdot x[n]$`)
@@ -601,9 +603,10 @@ describe('Ch11 方塊圖：和模型／公式一致', () => {
     expect(g.node('ECC').classes).toContain('warn')
     expect(g.node('V').classes).toContain('ok')
     expect(g.node('OFF').classes.filter((c) => c !== 'default')).toEqual([])
-    // 正文「先看左邊…再看中間的加法點」
+    // 正文「先看最上面…再看下面的加法點」（原本 LR 的 1148×600 只剩 0.77 倍，改成 TB）
     const lay = await layout(D.CHART_ERROR_BUDGET)
-    lay.increasing('x', 'X', ['GAIN', 'OFF', 'INL', 'ECC', 'V'], 'SUM', 'CMP', 'GMAC')
+    lay.increasing('y', 'X', ['GAIN', 'OFF', 'INL', 'ECC', 'V'], 'SUM', 'CMP', 'GMAC')
+    lay.increasing('x', 'GAIN', 'OFF', 'INL', 'ECC', 'V')
   })
 
   it('lms-loop（LMS 迴圈）：w_(k+1) = w_k + μ·G_k，延遲在 w 的回授上；sample（n）一列、block（k）一列', async () => {
@@ -774,9 +777,13 @@ describe('Ch11 方塊圖：和模型／公式一致', () => {
     const f = (x: number) => m.c2 * x * x + m.c3 * x ** 3 + m.kappa * x // d + ε_cc
     const Exf = expectation(u4, (x) => x * f(x))
     const cov = Exf - mo.Ex * expectation(u4, f)
-    expect(g.node('A2').text).toContain(String.raw`$w^* - a = (b \cdot E[x] + E[x \cdot d] + E[x \cdot \varepsilon_{cc}]) / E[x^2]$`)
-    expect(g.node('B3').text).toContain(String.raw`$w^* - a \approx \operatorname{Cov}(x, d + \varepsilon_{cc}) / \operatorname{Var}(x)$`)
-    expect(g.node('C3').text).toContain(String.raw`$w^* - a \approx (b \cdot E[x] + \operatorname{Cov}(x, d + \varepsilon_{cc})) / \operatorname{Var}(x)$`)
+    // 三個固定點的式子都分成兩行（左式 + 右式），圖才放得進正文欄
+    expect(g.node('A2').text).toContain(String.raw`$w^* - a =$`)
+    expect(g.node('A2').text).toContain(String.raw`$(b \cdot E[x] + E[x \cdot d] + E[x \cdot \varepsilon_{cc}]) / E[x^2]$`)
+    expect(g.node('B3').text).toContain(String.raw`$w^* - a \approx$`)
+    expect(g.node('B3').text).toContain(String.raw`$\operatorname{Cov}(x, d + \varepsilon_{cc}) / \operatorname{Var}(x)$`)
+    expect(g.node('C3').text).toContain(String.raw`$w^* - a \approx$`)
+    expect(g.node('C3').text).toContain(String.raw`$(b \cdot E[x] + \operatorname{Cov}(x, d + \varepsilon_{cc})) / \operatorname{Var}(x)$`)
     expect(m.a + (m.b * mo.Ex + Exf) / mo.Ex2).toBeCloseTo(linearizedFixedPoint(m, u4, 'none', false).w, 12)
     expect(m.a + cov / mo.varX).toBeCloseTo(linearizedFixedPoint(m, u4, 'shared_bbpd', false).w, 12)
     expect(m.a + (m.b * mo.Ex + cov) / mo.varX).toBeCloseTo(linearizedFixedPoint(m, u4, 'linear_pd', false).w, 12)
@@ -1027,7 +1034,7 @@ describe('Ch11 方塊圖：和模型／公式一致', () => {
     expect(g.node('NORM').text).toContain(String.raw`$E[x] = 0$，$E[x^2] = 1$`)
     expect(g.node('T1').text).toContain(String.raw`$u[n] = (h * x)[n]$`)
     expect(g.node('T2').text).toContain(String.raw`$C = \text{平均}(x[n] \cdot u[n])$`)
-    expect(g.node('F2').text).toContain(String.raw`$C = \sum_k |X_k|^2 \cdot \mathrm{Re}\,H_\mathrm{PD}(e^{j\Omega_k})$`)
+    expect(g.node('F2').text).toContain(String.raw`$C = {\textstyle\sum_k} |X_k|^2 \cdot \mathrm{Re}\,H_\mathrm{PD}(e^{j\Omega_k})$`)
     expect(g.node('F2').text).toContain(String.raw`$\Omega_k = 2\pi k / P$`)
     expect(g.into('CHK').map((e) => e.from).sort()).toEqual(['F2', 'T2'])
     expect(g.node('CHK').text).toContain(String.raw`小於 $10^{-6}$`)

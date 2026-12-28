@@ -82,11 +82,10 @@ ${CLASS_DEFS}
 
 /** §8.1 → §8.2：設計審查的兩關——polarity margin（方向）與 calibration phase margin（動態）是兩個不同的檢查 */
 export const TWO_MARGINS_CHART = String.raw`flowchart TB
-  START(["設計審查：calibration loop 會收斂嗎？"]) --> C1["第 1 關：Polarity margin（$\S 8.1$）<br/>只看更新方向，與 $\mu$ 無關<br/>頻率軸：code 的 $\Omega$（rad/sample）"]
-  C1 --> Q1{"$M = \arcsin(\cos\theta) \gt 0$？"}
+  START(["設計審查：calibration loop 會收斂嗎？"]) --> C1["第 1 關：Polarity margin（$\S 8.1$）<br/>只看更新方向，與 $\mu$ 無關<br/>頻率軸：code 的 $\Omega$（rad/sample）"] --> Q1{{"$M = \arcsin(\cos\theta) \gt 0$？"}}
   Q1 -- "否" --> F1["方向反了：平均誤差單調漂移<br/>調小 $\mu$ 沒有用<br/>修法：delay alignment、filtered-x（Ch07）"]
   Q1 -- "是" --> C2["第 2 關：Calibration phase margin（$\S 8.2$–$8.4$）<br/>看迴路動態，由 $g$ 與延遲決定<br/>頻率軸：block 的 $\omega$（rad/block）"]
-  C2 --> Q2{"閉迴路 poles 全在單位圓內？"}
+  C2 --> Q2{{"閉迴路 poles 全在單位圓內？"}}
   Q2 -- "否" --> F2["迴路自己振盪發散<br/>調小 $\mu$ 有用<br/>修法：降 $g = \mu K$、縮短更新延遲 $d$"]
   Q2 -- "是" --> PASS["兩關都過：線性平均模型穩定<br/>接著看 PM、GM、DM 還剩多少"]
 ${CLASS_DEFS}
@@ -111,8 +110,8 @@ export const LOOP_CUT_CHART = String.raw`flowchart LR
     MU --> INT["$1/(z-1)$<br/>積分器"]
   end
   INT -- "$w$" --> OUT(["回到 $\Sigma$ 的 $-$ 端<br/>$\delta_{\mathrm{out}} = -L_{\mathrm{cal}}(z)\,\delta_{\mathrm{in}}$"])
-  OUT -.-> RD["$L_{\mathrm{cal}} = -1$ 時<br/>$\delta_{\mathrm{out}} = \delta_{\mathrm{in}}$：自己振盪<br/>PM、GM 量的是<br/>$L_{\mathrm{cal}}$ 離 $\mathord{-}1$ 多遠"]
-${CLASS_DEFS}
+  LG -.-> RD["$L_{\mathrm{cal}} = -1$ 時<br/>$\delta_{\mathrm{out}} = \delta_{\mathrm{in}}$：自己振盪<br/>PM、GM 量的是<br/>$L_{\mathrm{cal}}$ 離 $\mathord{-}1$ 多遠"]
+  classDef focus fill:#1f5fa8,stroke:#0d3b6e,color:#ffffff
   class INT focus`
 
 /** §8.2 手算流程：g → pole、ω_c → ∠L → PM → DM，以及 GM（F-08.3 … F-08.6） */
@@ -160,11 +159,11 @@ export const PIPELINE_SEQ_CHART = String.raw`sequenceDiagram
   R->>R: $$w_{k+2} = w_{k+1} + \mu\,G_{k+1}$$`
 
 /** §8.3 g 由小變大時，特徵式 z^(d+1) − z^d + g 的主導根怎麼走（狀態流程） */
-export const ROOT_STATES_CHART = String.raw`flowchart LR
-  S0(["$g \to 0^+$<br/>慢根 $z \approx 1 - g$<br/>快根在 $z \approx 0$ 附近"]) -- "$g$ 變大" --> S1(["主導根是正實根<br/>$\delta_k$ 不變號<br/>不 overshoot"])
-  S1 -- "過 overshoot<br/>門檻" --> S2(["主導根是<br/>共軛複數對<br/>會 overshoot<br/>仍收斂，$\rho \lt 1$"])
-  S2 -- "$g = g^*(d)$" --> S3(["根踩在單位圓上<br/>角度<br/>$\omega^* = \pi/(2d+1)$<br/>$PM_d = 0$，臨界"])
-  S3 -- "$g \gt g^*(d)$" --> S4(["根跑到圓外<br/>振盪發散<br/>$\rho \gt 1$"])
+export const ROOT_STATES_CHART = String.raw`flowchart TB
+  S0(["$g \to 0^+$<br/>慢根 $z \approx 1 - g$，快根在 $z \approx 0$ 附近"]) -- "$g$ 變大" --> S1(["主導根是正實根<br/>$\delta_k$ 不變號，不 overshoot"])
+  S1 -- "過 overshoot 門檻" --> S2(["主導根是共軛複數對<br/>會 overshoot，仍收斂，$\rho \lt 1$"])
+  S2 -- "$g = g^*(d)$" --> S3(["根踩在單位圓上，角度 $\omega^* = \pi/(2d+1)$<br/>$PM_d = 0$，臨界"])
+  S3 -- "$g \gt g^*(d)$" --> S4(["根跑到圓外<br/>振盪發散，$\rho \gt 1$"])
 ${CLASS_DEFS}
   class S1 ok
   class S2 focus
@@ -202,6 +201,7 @@ ${CLASS_DEFS}
  * 兩者的暫存器（δ_{k+1} = δ_k − μ·G_k）完全相同。
  */
 export const DUAL_SIGNAL_FLOW_CHART = String.raw`flowchart LR
+%%{init: {"flowchart": {"nodeSpacing": 34, "rankSpacing": 28}}}%%
   subgraph QS["Quasi-static 近似：$s$ 那一圈換成常數增益，沒有記憶"]
     direction LR
     QZD["$z^{-1}$"] -- "$\delta_k$" --> QF["$\times F(1) = b_s\,c_s/(1-r_s)$"]
@@ -261,10 +261,10 @@ ${CLASS_DEFS}
   class R3,R4 warn`
 
 /**
- * §8.4 一般化 state-space：觀測（A_s、b_s、c_sᵀ、d_s）＝ F(z)，暫存器＝積分器（δ 座標：δ_{k+1} = δ_k − μ·G_k）。
- * 兩個框串成一圈就是 L_cal(z) = μ·F(z)/(z−1)。
+ * §8.4 一般化 state-space（兩張圖：整個框放一張會變成 490×992 的高瘦圖，所以拆成「觀測動態」與「繞一圈」）。
+ * 第一張：觀測（A_s、b_s、c_sᵀ、d_s）＝ F(z)，從 δ_k 進、G_k 出。
  */
-export const STATE_SPACE_CHART = String.raw`flowchart TB
+export const STATE_SPACE_OBS_CHART = String.raw`flowchart LR
   DK(["$\delta_k$"]) --> BS
   DK --> DS
   subgraph OBS["觀測動態 $F(z) = d_s + \mathbf c_s^{\mathsf T}(z\mathbf I - \mathbf A_s)^{-1}\mathbf b_s$"]
@@ -276,15 +276,25 @@ export const STATE_SPACE_CHART = String.raw`flowchart TB
     CT -- "$+$" --> SG(("$\Sigma$"))
     DS["$d_s$（直通）"] -- "$+$" --> SG
   end
+  SG -- "$G_k$" --> GO(["$G_k$"])
+${CLASS_DEFS}
+  class AS,BS,CT,DS focus`
+
+/**
+ * §8.4 一般化 state-space 的第二張：暫存器＝積分器（δ 座標：δ_{k+1} = δ_k − μ·G_k），觀測動態 F(z) 縮成一個方塊（上一張圖的整個框）。
+ * 兩個框串成一圈就是 L_cal(z) = μ·F(z)/(z−1)。
+ */
+export const STATE_SPACE_CHART = String.raw`flowchart LR
+  DK(["$\delta_k$"]) --> F["觀測動態 $F(z)$<br/>（上一張圖的整個框）"]
+  F -- "$G_k$" --> MU["$\times \mu$"]
   subgraph REG["暫存器 = 積分器（$\delta$ 座標）"]
-    MU["$\times \mu$"] -- "$\mu\,G_k\,(-)$" --> SD(("$\Sigma$"))
+    MU -- "$\mu\,G_k\,(-)$" --> SD(("$\Sigma$"))
     SD -- "$\delta_{k+1}$" --> ZD["$z^{-1}$"]
     ZD -- "$\delta_k\,(+)$" --> SD
   end
-  SG -- "$G_k$" --> MU
   ZD -- "回授" --> DK
 ${CLASS_DEFS}
-  class AS,BS,CT,DS focus`
+  class F focus`
 
 /** §8.4 穩定性檢查流程：組 A_comb → 求 eigenvalue → 是否都在單位圓內（與 combinedMatrix／analyzeGeneral 的步驟相同） */
 export const STABILITY_CHECK_CHART = String.raw`flowchart TB
@@ -359,6 +369,7 @@ export const CH08_CHARTS = {
   DUAL_SIGNAL_FLOW_CHART,
   LATENCY_SPLIT_CHART,
   DUAL_REGIMES_CHART,
+  STATE_SPACE_OBS_CHART,
   STATE_SPACE_CHART,
   STABILITY_CHECK_CHART,
   UNIFIED_LOOP_CHART,

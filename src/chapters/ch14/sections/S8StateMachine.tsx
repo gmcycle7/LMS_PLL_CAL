@@ -42,8 +42,8 @@ export function S8StateMachine() {
       </p>
       <Diagram chart={CHART_GUARD_ORDER} caption="每個 block 的處理順序（對應程式的 ① 到 ⑤）：紅色是被 guard 攔下來、這個 block 不照一般流程走的情況，藍色是正常更新的主線。">
         <p>
-          <strong>先看</strong>上面兩個菱形（①）：失鎖優先，其次是「有人要求暫停」（低雜訊模式，或遇到 bad-FCW 而且政策設為 freeze）；這兩種情況都不更新係數。<strong>再看</strong>藍色主線（②③④）：依目前狀態決定步長與 DTC 實際使用的係數，量這個 block 的{' '}
-          <Tex>{'G_k'}</Tex>，更新量 <Tex>{'\\mu G_k'}</Tex> 依序經過 max-step 限幅、暫存器 LSB 量化、上下限飽和。<strong>最後看</strong>下面的菱形（⑤）：如果係數連續 <Tex>{'n'}</Tex> 個 block 卡在暫存器邊界，就退回 last-known-good；否則照一般規則轉移狀態。
+          <strong>先看</strong>上面兩個六角形（①）：失鎖優先，其次是「有人要求暫停」（低雜訊模式，或遇到 bad-FCW 而且政策設為 freeze）；這兩種情況都不更新係數。<strong>再看</strong>藍色主線（②③④）：依目前狀態決定步長與 DTC 實際使用的係數，量這個 block 的{' '}
+          <Tex>{'G_k'}</Tex>，更新量 <Tex>{'\\mu G_k'}</Tex> 依序經過 max-step 限幅、暫存器 LSB 量化、上下限飽和。<strong>最後看</strong>下面的六角形（⑤）：如果係數連續 <Tex>{'n'}</Tex> 個 block 卡在暫存器邊界，就退回 last-known-good；否則照一般規則轉移狀態。
         </p>
         <p>
           圖上的 ① 就是下方程式碼 <code>core:calGuards</code> 的兩個 <code>if</code>，②–⑤ 是 <code>core:calStep</code> 其餘的部分；藍色方塊裡的「更新量 <Tex>{'\\mu G_k'}</Tex>」就是更新式 <Tex>{'w_{k+1}=w_k+\\mu G_k'}</Tex> 的第二項，只是多了三道保護。
@@ -144,7 +144,7 @@ export function S8StateMachine() {
       <Diagram chart={CHART_VERIFY_DECISION} caption="VERIFY 的判定：先問「看不看得到正的斜率」，再問「殘差夠不夠小」；綠色是通過，紅色是停止更新。">
         <p>
           <strong>先看</strong>最上面兩個方塊：VERIFY 期間暫存器不動，DTC 前半段用 <Tex>{'w+\\Delta'}</Tex>、後半段用 <Tex>{'w-\\Delta'}</Tex>，由兩段的 GMAC 平均算出斜率估計 <Tex>{'\\hat K'}</Tex> 與殘差估計 <Tex>{'\\hat\\delta'}</Tex>。
-          <strong>再看</strong>第一個菱形：斜率要明顯大於零（超過 <Tex>{'z'}</Tex> 倍標準誤），否則是極性錯誤或不可觀測，直接 FAULT。<strong>最後看</strong>第二、三個菱形：殘差在容許內就記下 last-known-good 並進 FINE；太大就回 COARSE 再收一次，重試次數用完才 FAULT。
+          <strong>再看</strong>第一個六角形：斜率要明顯大於零（超過 <Tex>{'z'}</Tex> 倍標準誤），否則是極性錯誤或不可觀測，直接 FAULT。<strong>最後看</strong>第二、三個六角形：殘差在容許內就記下 last-known-good 並進 FINE；太大就回 COARSE 再收一次，重試次數用完才 FAULT。
         </p>
         <p>
           圖上的 <Tex>{'\\hat K=(\\bar G(-\\Delta)-\\bar G(+\\Delta))/(2\\Delta)'}</Tex> 就是 F-14.21 的 <Tex>{'\\hat K=(\\bar G_--\\bar G_+)/(2\\Delta)'}</Tex>；<Tex>{'\\hat\\delta'}</Tex> 的式子來自線性模型{' '}

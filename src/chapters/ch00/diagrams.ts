@@ -86,6 +86,7 @@ ${CLASS_DEFS}
 
 /** §0.4（HC-00.1、T01）手算一步的計算順序；數字是 a = 3、w0 = 1、x = 2、μ = 0.1 的手算例（測試會和 handCalcRows 比對）。 */
 export const CHART_HANDCALC_STEP = String.raw`flowchart LR
+%%{init: {"flowchart": {"nodeSpacing": 30, "rankSpacing": 30}}}%%
   IN(["已知<br/>$w[0] = 1$、$x = 2$<br/>$y = 6$、$\mu = 0.1$"]) --> P["① 預測（乘）<br/>$\hat y[0] = w[0]\,x$<br/>$= 1 \times 2 = 2$"]
   P --> C["② 比較（減）<br/>$e[0] = y - \hat y[0]$<br/>$= 6 - 2 = 4$"]
   C --> D["③ 修正量（連乘）<br/>$\Delta w[0] = \mu\,e[0]\,x$<br/>$= 0.1 \times 4 \times 2 = 0.8$"]
@@ -205,10 +206,10 @@ ${CLASS_DEFS}
  * 其餘全是連線；w 繞回 DTC 的那一條是唯一的長回授線。實際畫出來沒有任何連線交叉，也沒有線從別的方塊後面穿過。
  * 宣告順序有意義：「x[n]（同一個 code）」標籤（XT）要比比較器（CMP）先宣告，dagre 才會把它排在比較器的上方；
  * 反過來的話，PD → 比較器的 e[n] 線會從 XT 後面穿過去，看起來像是「x[n] 接到比較器」（瀏覽器實測過，diagrams.test.tsx 有檢查）。
- * 用 LR 加 init 縮小間距，自然寬度約 1275 px（TB 排版會高到 1000 px 以上）。
+ * 版面（wave 6）：原本 LR 自然寬 1273 px，頁面上縮到 0.7、字太小；改成 TB 加 init 縮小間距，主 PLL 路徑在右欄、LMS 校正迴路在左欄，自然尺寸約 966×822 px（縮放 0.9、顯示高 750 px），w 沿右側回到 DTC。
  */
-export const CHART_PLL_LOOP = String.raw`%%{init: {"flowchart": {"nodeSpacing": 26, "rankSpacing": 24}}}%%
-flowchart LR
+export const CHART_PLL_LOOP = String.raw`flowchart TB
+%%{init: {"flowchart": {"subGraphTitleMargin": {"top": 2, "bottom": 10}, "nodeSpacing": 26, "rankSpacing": 24}}}%%
   REF["參考時脈"] --> DTC["DTC<br/>補償 $w\,x[n]$"]
   DSM["DSM 累加器<br/>餘數 $x[n]$"] --> DTC
   DTC --> PD["PD<br/>$e[n] =$<br/>$(a - w)\,x[n] + v[n]$"]

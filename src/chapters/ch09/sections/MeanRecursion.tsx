@@ -112,13 +112,19 @@ export function MeanRecursion() {
       <p>
         GMAC 在一個 block（{m`N`} 個 sample）內累加 {m`t[n]\,\mathbf u[n]`}，其中 {m`t[n]`} 是偵測器的輸出：linear（conventional LMS）用 {m`t=e`}，1-bit comparator 用 {m`t=\mathrm{sign}(e)`}。累加完除以 {m`N`} 得到的<strong>平均</strong>記為 {m`\mathbf G_k`}（{m`M`} 個參數各一個分量）；block 結束時每個係數照自己的那個分量修正一次：{m`\mathbf w_{k+1}=\mathbf w_k+\mu\mathbf G_k`}。
       </p>
-      <Diagram id="block-loop">
-        看藍色的 GMAC 方塊：它之前的內積、偵測器、相關器每個 sample（{m`n`}）跑一次；它之後的 {m`\mathbf G_k`}、累加器與回授的 {m`\boldsymbol\delta_k`} 每個 block（{m`k`}）才更新一次。
+      <Diagram id="sample-path">
+        sample rate 的那一段：看藍色的 GMAC 方塊——它之前的內積、偵測器、相關器每個 sample（{m`n`}）跑一次，GMAC 把 {m`N`} 個乘積平均成一筆 {m`\mathbf G_k`}（每個 block {m`k`} 一筆）。
       </Diagram>
       <p>
-        <FigRef id="block-loop" /> 怎麼看：先看 sample rate 的那一段——{m`\boldsymbol\delta_k`} 與 {m`\mathbf u[n]`} 做內積、加上雜訊成為 PD 的輸出 {m`e[n]`}，經過偵測器變成 {m`t[n]`}，再乘回 {m`\mathbf u[n]`}。再看藍色的 GMAC——它把 {m`N`} 個乘積平均成一筆 {m`\mathbf G_k`}；{m`\mathbf G_k`} 乘上 {m`\mu`}
-        加進累加器，{m`z^{-1}`} 表示新的係數要到下一個 block 才生效。最後看回授——{m`\mathbf w_k`} 以<strong>負號</strong>進入加法點（真值 {m`\mathbf a`}
-        以正號），得到 {m`\boldsymbol\delta_k=\mathbf a-\mathbf w_k`}，繞回起點。圖上的「{m`(1/N)\Sigma`}」就是 F-09.2 的 {m`\mathbf G_k`}；「{m`\times\mu`} → 加法點 → {m`z^{-1}`}」就是更新式 {m`\mathbf w_{k+1}=\mathbf w_k+\mu\mathbf G_k`}；回授的那個負號，就是
+        <FigRef id="sample-path" /> 怎麼看：先看左上角的 {m`\boldsymbol\delta_k`}（在這個 block 內固定）與 {m`\mathbf u[n]`} 做內積，加上雜訊成為 PD 的輸出 {m`e[n]`}。再看偵測器——它把 {m`e[n]`} 變成 {m`t[n]`}，乘回 {m`\mathbf u[n]`}（{m`M`} 個參數各一個乘法器）。最後看藍色的 GMAC——把 {m`N`} 個乘積平均成一筆 {m`\mathbf G_k`}，交給下一張圖的累加器。圖上的藍色方塊就是 F-09.2 的 {m`\mathbf G_k`}。
+      </p>
+      <Diagram id="block-loop">
+        block rate 的迴圈：看藍色的 GMAC 方塊——它就是上一張圖的整段 sample 路徑；它之後的 {m`\mathbf G_k`}、累加器與回授的 {m`\boldsymbol\delta_k`} 每個 block（{m`k`}）才更新一次。
+      </Diagram>
+      <p>
+        <FigRef id="block-loop" /> 怎麼看：先看藍色的 GMAC——它每個 block 給出一筆 {m`\mathbf G_k`}；{m`\mathbf G_k`} 乘上 {m`\mu`}
+        加進累加器，{m`z^{-1}`} 表示新的係數要到下一個 block 才生效。再看回授——{m`\mathbf w_k`} 以<strong>負號</strong>進入加法點（真值 {m`\mathbf a`}
+        以正號），得到 {m`\boldsymbol\delta_k=\mathbf a-\mathbf w_k`}，繞回起點。圖上的 GMAC 方塊（{m`(1/N)\Sigma`}）就是 F-09.2 的 {m`\mathbf G_k`}；「{m`\times\mu`} → 加法點 → {m`z^{-1}`}」就是更新式 {m`\mathbf w_{k+1}=\mathbf w_k+\mu\mathbf G_k`}；回授的那個負號，就是
         {m`\boldsymbol\delta_{k+1}=\boldsymbol\delta_k-\mu\mathbf G_k`} 裡的負號。（注意：真值 {m`\mathbf a`} 與它進入的那個加法點是<strong>數學模型</strong>，不是電路——硬體裡沒有「真值」這條線，{m`\boldsymbol\delta_k`} 只能透過 {m`e[n]`} 間接看到。）
       </p>
       <p>

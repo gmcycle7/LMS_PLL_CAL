@@ -40,6 +40,7 @@ import { PageMap } from './sections/S01Roadmap'
 import { SIM_LOOP_CODE } from './sections/S14ClosedLoop'
 import { SYMBOLS_ANCHOR } from './sections/S21Symbols'
 import { SYMBOLS } from './symbols'
+import { loadAllCaseData } from './lazyData'
 
 // 整頁渲染會用到 Plotly（jsdom 沒有 canvas）：和 index.test.tsx 相同的替身。mermaid 是「真的」——解析用真正的 parser，
 // 只有在渲染元件的那幾題把 mermaid.render 換成替身（jsdom 沒有 getBBox，真的 render 一定失敗）。
@@ -144,6 +145,8 @@ const cdiv = (a: Complex, b: Complex): Complex => {
 }
 
 beforeAll(() => mermaid.initialize({ startOnLoad: false, securityLevel: 'strict' }))
+// 整頁渲染的測試：延後載入的資料（./lazyData）先載進快取，CaseDataGate 第一次渲染就畫出內容
+beforeAll(() => loadAllCaseData(), 60_000)
 
 describe('案例頁 /case/sspll 的方塊圖：語法、數量與位置（真正的 mermaid parser）', () => {
   it('SSPLL: 每一張圖都能被 mermaid 解析；40 張新圖 + 1 張原有的架構圖 = 41 張（另加章首的系統地圖）', async () => {
@@ -500,19 +503,19 @@ describe('案例頁 /case/sspll 的方塊圖：訊號名稱、正負號、取樣
     const lms = await flow('lms-loop')
     const fast = lms.subs.find((s) => s.id === 'FAST')!
     const slow = lms.subs.find((s) => s.id === 'SLOW')!
-    expect(fast.title).toContain('每個 sample $n$')
-    expect(slow.title).toContain('每個 block $k$（$N$ 個 sample）')
+    expect(fast.title).toContain('逐 sample $n$') // 標題要短：兩條從 regressor 進框的線從它兩側穿過
+    expect(slow.title).toMatch(/每個 block \$k\$\s*（\$N\$ 個 sample）/) // 中間的全形空白讓進框的線穿過空白處
     expect([...fast.nodes].sort()).toEqual(['AD', 'GZ', 'H', 'M1', 'M2', 'SG'])
-    expect([...slow.nodes].sort()).toEqual(['ACC', 'AVG', 'MU'])
+    expect([...slow.nodes].sort()).toEqual(['ACC', 'AVG'])
     expect(lms.node('ACC').text).toContain(String.raw`w_i[k+1] = w_i[k] + \mu\cdot G_i[k]`)
     expect(lms.node('DEL').text).toContain(String.raw`$\delta_j[k]$ = 真值 $- w_j[k]$`)
     expect(lms.edge('M1', 'H').text).toContain(String.raw`u[n] = \textstyle\sum_j \delta_j\cdot x_j[n]`)
     expect(lms.edge('SG', 'M2').text).toContain('q[n]')
     expect(lms.edge('GZ', 'M2').text).toBe('$r_i[n]$')
-    expect(lms.edge('AVG', 'MU').text).toBe('$G_i[k]$')
+    expect(lms.edge('AVG', 'ACC').text).toBe('$G_i[k]$')
     expect(signsInto(lms.edges, 'AD')).toEqual({ H: '＋', V: '＋' })
     // 迴圈是封閉的：累加器 → δ → 乘法點 → H_PD → … → 累加器
-    for (const [a, b] of [['ACC', 'DEL'], ['DEL', 'M1'], ['M1', 'H'], ['H', 'AD'], ['AD', 'SG'], ['SG', 'M2'], ['M2', 'AVG'], ['AVG', 'MU'], ['MU', 'ACC']]) expect(lms.edge(a, b)).toBeTruthy()
+    for (const [a, b] of [['ACC', 'DEL'], ['DEL', 'M1'], ['M1', 'H'], ['H', 'AD'], ['AD', 'SG'], ['SG', 'M2'], ['M2', 'AVG'], ['AVG', 'ACC']]) expect(lms.edge(a, b)).toBeTruthy()
     // 時序圖：D = 0 才是同一拍
     const { type, db } = await parsed(diagramById('align').def.chart)
     expect(type).toBe('sequence')

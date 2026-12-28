@@ -12,6 +12,7 @@ import type { SystemBlock } from '@/components'
  *   （KaTeX 的 \text 不認得 U+2212）。Mermaid 11 把標籤當 Markdown 解讀，單獨的 ASCII「+」「-」
  *   （或以「+ 」「- 」「1. 」「# 」開頭的標籤）會被當成清單／標題，畫面上顯示成「Unsupported markdown: list」。
  *   同理，標籤裡不寫緊接字母的「<」（會被當成 HTML 標籤吃掉），改用 `\lt`、`\le`、`\ll` 或文字。
+ * - 版面：桌機上畫出來不超過約 900 px 高、縮放不小於 0.8。長流程用 `TIGHT`（或自己的 `%%{init}%%`，放第二行）縮短 rank 間距，決策用六角形 `{{…}}`。
  * - stateDiagram-v2：`state "…" as X` 的雙引號標籤支援 `$...$`；轉移（`A --> B : 文字`）的文字沒有引號，
  *   前處理不會處理，要寫公式時整段手寫成 `$$\text{文字 }n\text{ 文字}$$`（Mermaid 原生語法）。subgraph 標題支援 `$...$`。
  * - 每張圖的訊號名稱、正負號、箭頭方向、取樣率（sample n／block k）都要和頁面上的公式一致；
@@ -28,6 +29,9 @@ const FOCUS = 'classDef focus fill:#1f5fa8,stroke:#0d3b6e,color:#ffffff,stroke-w
 const ALT = 'classDef alt fill:#8a4b08,stroke:#5c3205,color:#ffffff,stroke-width:2px'
 const PASS = 'classDef pass fill:#1d7a46,stroke:#0f4d2b,color:#ffffff,stroke-width:2px'
 const WARN = 'classDef warn fill:#b42318,stroke:#7a160f,color:#ffffff,stroke-width:2px'
+
+/** 版面間距（放在圖的第二行，第一行仍是圖的方向）：縮短 rank 之間的距離，讓長流程在 1280 px 桌機上不超過約 900 px 高。只影響排版。 */
+const TIGHT = '%%{init: {"flowchart": {"nodeSpacing": 30, "rankSpacing": 26}}}%%'
 
 /** 章首系統地圖要標成藍色的方塊：GMAC（N）、normalize + learning rate（μ）、gain accumulator（w_k）。 */
 export const CH14_SYSTEM_FOCUS: SystemBlock[] = ['gmac', 'scale', 'acc']
@@ -75,9 +79,10 @@ export const CHART_CAL_LOOP = String.raw`flowchart TB
  * comparator 與 loop filter 都從這個節點分接，不是從 DTC 或 divider 取。
  */
 export const CHART_SAMPLE_TO_BLOCK = String.raw`flowchart TB
-  subgraph FS["sample rate：每個 comparator 樣本做一次（索引 $n$，頻率 $f_s$）"]
+%%{init: {"flowchart": {"nodeSpacing": 30, "rankSpacing": 28, "padding": 10, "subGraphTitleMargin": {"top": 2, "bottom": 8}}}}%%
+  subgraph FS["sample rate（索引 $n$，頻率 $f_s$）"]
     direction LR
-    XC(["DTC code $x[n]$"]) --> PATH["PLL 誤差路徑<br/>（DTC 到 PD 輸出）<br/>$u[n] = c\,x[n] + s\,x[n-1]$"]
+    XC(["DTC code $x[n]$"]) --> PATH["PLL 誤差路徑（DTC 到 PD 輸出）<br/>$u[n] = c\,x[n] + s\,x[n-1]$"]
     PATH -- "$u[n]$" --> PROD["PD 輸出的訊號部分<br/>$\delta_k\,u[n]$（誤差 $\delta_k$ 乘上 $u[n]$）"]
     VN(["$v[n]$：雜訊，RMS $= \sigma_v$"]) -- "＋" --> SUMV(("＋"))
     PROD -- "＋" --> SUMV
@@ -86,12 +91,12 @@ export const CHART_SAMPLE_TO_BLOCK = String.raw`flowchart TB
     CMP -- "$q[n] = \pm 1$" --> MUL(("$\times$"))
     XC -- "$x[n]$" --> MUL
   end
-  subgraph FU["block rate：每 $N$ 個樣本做一次（索引 $k$，頻率 $f_u = f_s/N$）"]
+  subgraph FU["block rate（索引 $k$，$f_u = f_s/N$）"]
     direction LR
     AVG["GMAC 平均<br/>$G_k = (1/N)\sum q[n]\,x[n]$"] -- "$G_k \approx K\,\delta_k + \eta_k$" --> UPD["乘 $\mu$ 後累加<br/>$w_{k+1} = w_k + \mu\,G_k$"]
   end
   MUL -- "$q[n]\,x[n]$，共 $N$ 個" --> AVG
-  UPD -. "$\delta_k = a - w_k$<br/>整個 block 內不變，<br/>block 結束才更新 $w$" .-> PROD
+  UPD -. "$\delta_k = a - w_k$<br/>整個 block 內不變" .-> PROD
   ${FOCUS}
   class AVG focus`
 
@@ -136,7 +141,8 @@ export const CHART_POLE_REGIMES = String.raw`flowchart TB
 
 /** §14.1（勘誤 E48）：線性公式 F-14.3 與 slew-limited 估計 F-14.5 各自的適用區。 */
 export const CHART_E48_REGIMES = String.raw`flowchart TD
-  Q{"誤差 $|\delta|$ 和 comparator 雜訊 $\sigma_v$<br/>比起來多大？"}
+${TIGHT}
+  Q{{"誤差 $|\delta|$ 和 comparator 雜訊 $\sigma_v$<br/>比起來多大？"}}
   Q -- "$|\delta| \lesssim 0.2\,\sigma_v$" --> LIN["線性區<br/>$G_k \approx K\,\delta_k + \eta_k$ 成立"]
   Q -- "介於兩者之間" --> MID["過渡區<br/>F-14.3 開始低估<br/>（$0.5\,\sigma_v$ 時約 $5\%$）"]
   Q -- "$|\delta| \gtrsim 0.5\,\sigma_v$" --> SLEW["slew-limited 區<br/>comparator 飽和<br/>$|G_k|$ 最大只有 $\max|x|$"]
@@ -221,6 +227,7 @@ export const CHART_TRACKING_TRADEOFF = String.raw`flowchart LR
  * PM = 180° + ∠L = 90° − arcsin(g/2) ≥ PM_t ⇔ g ≤ 2·cos PM_t（F-14.14）。
  */
 export const CHART_PM_LOOP = String.raw`flowchart TB
+${TIGHT}
   A(["$a$"]) -- "＋" --> S(("＋"))
   S -- "$\delta_k = a - w_k$" --> GK["$\times\,g$<br/>$g = \mu K$"]
   GK --> INT["累加器 $1/(z-1)$"]
@@ -260,12 +267,13 @@ export const CHART_BUDGET_SPLIT = String.raw`flowchart TD
 
 /** §14.4：驗算第 10 課計算器的順序（F-14.3、F-14.14、F-14.7）。 */
 export const CHART_CALC_VERIFY = String.raw`flowchart TD
+${TIGHT}
   IN(["課程的輸入<br/>$\delta_0 = 3\,\mathrm{fs}$、$\sigma_v = 100\,\mathrm{fs}$、$N = 4096$<br/>$T = 131072$、$\theta = 0$"]) --> PRE["$K = \sqrt{2/\pi}/\sigma_v$<br/>$\sigma_\eta^2 = 1/N$<br/>$B = T/N = 32$"]
   ALPHA(["課程建議的步長<br/>$\alpha = 11.20\,\mathrm{fs}$"]) --> GP["$g = \mu K$<br/>$p = 1 - g$"]
   PRE --> GP
   GP --> RMS["F-14.3<br/>$E[\delta_B^2]$ 開根號得 RMS"]
   GP --> PMN["F-14.14<br/>$PM = 90^\circ - \arcsin(g/2)$"]
-  RMS --> CHK{"和課程的<br/>$0.449\,\mathrm{fs}$、$0.9106$、$87.4^\circ$<br/>一樣嗎？"}
+  RMS --> CHK{{"和課程的<br/>$0.449\,\mathrm{fs}$、$0.9106$、$87.4^\circ$<br/>一樣嗎？"}}
   PMN --> CHK
   CHK -- "一樣：三個數字算對了" --> DER["再問：$11.20$ 是最低點嗎？<br/>代入 F-14.7，$dJ/d\mu$ 是正的"]
   DER -- "正的：$\mu$ 再小一點成本更低" --> BEST["數值求根 $dJ/d\mu = 0$<br/>得到真正的 $\mu^*$（比 $11.20$ 略小）"]
@@ -278,13 +286,14 @@ export const CHART_CALC_VERIFY = String.raw`flowchart TD
 
 /** §14.5：corner-based 區間（F-14.15）與非空條件（F-14.16）。 */
 export const CHART_CORNER_FLOW = String.raw`flowchart TD
-  KI(["每個 corner 的斜率 $K_i$"]) --> POL{"所有 $K_i \gt 0$ ？"}
+${TIGHT}
+  KI(["每個 corner 的斜率 $K_i$"]) --> POL{{"所有 $K_i \gt 0$ ？"}}
   POL -- "否" --> BAD["極性錯誤（$C \le 0$）<br/>任何正的 $\mu$ 都會發散<br/>區間沒有定義"]
   POL -- "是" --> KMIN["$K_{\min}$<br/>最慢的 corner"]
   POL -- "是" --> KMAX["$K_{\max}$<br/>最快的 corner"]
   KMIN --> LO["速度給下限<br/>$\mu_{\min} = (1 - \epsilon^{1/B})/K_{\min}$"]
   KMAX --> HI["PM 給上限<br/>$\mu_{\max} = 1/K_{\max}$（$PM \ge 60^\circ$）"]
-  LO --> CMP{"$\mu_{\min} \le \mu_{\max}$ ？<br/>等價於 $B \ge \ln\epsilon / \ln(1 - K_{\min}/K_{\max})$"}
+  LO --> CMP{{"$\mu_{\min} \le \mu_{\max}$ ？<br/>等價於 $B \ge \ln\epsilon / \ln(1 - K_{\min}/K_{\max})$"}}
   HI --> CMP
   CMP -- "是：區間非空" --> PICK["在區間內選 $\mu$<br/>再用 F-14.3 檢查每個 corner 的 RMS"]
   CMP -- "否：區間是空的" --> FIX["不是再找一個 $\mu$<br/>加大 $B$、量 $\hat K_i$ 做正規化、提高 $K_{\min}$<br/>放寬 $\epsilon$ 或 PM、改用步長排程"]
@@ -298,10 +307,11 @@ export const CHART_CORNER_FLOW = String.raw`flowchart TD
 
 /** §14.5：量測 GMAC 斜率的 6 步流程（F-14.21）。w↑ ⇒ δ = a − w↓ ⇒ G↓，所以 K̂ = (Ḡ(−Δ) − Ḡ(+Δ))/(2Δ)。 */
 export const CHART_SLOPE_MEASURE = String.raw`flowchart TD
+${TIGHT}
   M1["${step(1)} 鎖定 PLL、固定 FCW 與 corner<br/>凍結 LMS（$\mu = 0$），$w$ 停在 $\bar w$"] --> M2["${step(2)} DTC 改用 $\bar w + \Delta$<br/>平均 $M$ 個 block，得到 $\bar G(+\Delta)$"]
   M2 --> M3["${step(3)} DTC 改用 $\bar w - \Delta$<br/>平均 $M$ 個 block，得到 $\bar G(-\Delta)$"]
   M3 --> M4["${step(4)} $\hat K = (\bar G(-\Delta) - \bar G(+\Delta))/(2\Delta)$<br/>$\mathrm{se} = \sigma_\eta/(\Delta\sqrt{2M})$"]
-  M4 --> SIG{"${step(5)} $\hat K \gt z\,\mathrm{se}$ ？"}
+  M4 --> SIG{{"${step(5)} $\hat K \gt z\,\mathrm{se}$ ？"}}
   SIG -- "否" --> BAD["極性錯誤或看不到訊號<br/>這個 corner 不能校正"]
   SIG -- "是" --> M6["${step(6)} 每個 corner 都做一次<br/>$K_{\min} = \min(\hat K_i - z\,\mathrm{se}_i)$<br/>$K_{\max} = \max(\hat K_i + z\,\mathrm{se}_i)$"]
   M6 --> USE["代入 F-14.15<br/>得到 $\mu$ 的可行區間"]
@@ -356,20 +366,22 @@ export const CHART_KALMAN_INFO = String.raw`flowchart LR
  * §14.6b：acquisition 路徑——FLL（頻率偵測 → 累加器 → VCO）、SSPD 相位迴路、lock detector、校正 enable 的 AND。
  * 頻率偵測走 divider（數得出 M）；SSPD 直接取樣 VCO 波形，分不出 M f_ref 與 (M ± 1) f_ref（§14.6b.0 的倍頻模糊）。
  * 架構照 docs/assumptions.md §2a：Reference → DTC → PD → LF → VCO，回授只有 divider；DTC 的工作點檢查從 DTC 的 code 來。
+ * 宣告順序決定左右：FD → LD 要在 FD → FLL 之前，頻率鎖定的六角形才會排在 FLL 左邊，不和 FLL → VCO 的回授線相交。
  */
 export const CHART_ACQ_PATH = String.raw`flowchart TB
+%%{init: {"flowchart": {"nodeSpacing": 20, "rankSpacing": 20}}}%%
   REF(["Reference $f_\text{ref}$"]) --> DTC["DTC：延遲 $T_0 - w\,x[n]$"]
-  DTC --> PD["SSPD：$\theta$ = reference edge 對 VCO 波形的時間誤差<br/>輸出 $\propto \sin(2\pi\theta/T_\text{vco})$<br/>分不出 $M f_\text{ref}$ 與 $(M \pm 1) f_\text{ref}$"]
+  DTC --> PD["SSPD：$\theta$ = reference edge<br/>對 VCO 波形的時間誤差<br/>輸出 $\propto \sin(2\pi\theta/T_\text{vco})$<br/>分不出 $M f_\text{ref}$ 與 $(M \pm 1) f_\text{ref}$"]
   PD --> LF["Loop filter"]
   LF --> VCO["VCO／DCO<br/>$f_\text{vco} = M f_\text{ref} + \Delta f$"]
   VCO --> DIV["Divider $\div M$"]
   DIV --> PD
   REF --> FD["頻率偵測（走 divider：數得出 $M$）<br/>$\hat{\Delta f} = \Delta f + e_f$"]
   DIV --> FD
-  FD --> FLL["FLL 累加器：每週期 $-K_f\,\hat{\Delta f}$<br/>$K_f = K_\text{vco} g_f/(M f_\text{ref})$"]
-  FLL --> VCO
   FD --> LD{{"$|\hat{\Delta f}| \lt f_\text{tol}$<br/>連續 $N_\text{ld}$ 個週期？<br/>倍頻捕獲 $|\hat{\Delta f}| \lt f_\text{ref}/2$？"}}
-  PD --> PLD{{"$|\theta| \lt \theta_{\max}$ 連續 $N_\text{pl}$ 個週期？<br/>$W$ 個週期的 $\mathrm{rms} \lt \mathrm{rms}_{\max}$？"}}
+  FD --> FLL["FLL 累加器<br/>每週期 $-K_f\,\hat{\Delta f}$<br/>$K_f = K_\text{vco} g_f/(M f_\text{ref})$"]
+  FLL --> VCO
+  PD --> PLD{{"$|\theta| \lt \theta_{\max}$<br/>連續 $N_\text{pl}$ 個週期？<br/>$W$ 個週期的<br/>$\mathrm{rms} \lt \mathrm{rms}_{\max}$？"}}
   DTC --> DCHK{{"DTC code 在範圍內？<br/>（$T_0 - w\,x$ 沒有飽和）"}}
   LD -- "頻率鎖定 $\wedge$ 倍頻對" --> AND(("$\wedge$"))
   PLD -- "phase lock $\wedge$ 穩態" --> AND
@@ -438,14 +450,15 @@ export const IMPL_CHART = String.raw`flowchart TD
 
 /** §14.7：calStep 一個 block 內的先後順序（① guards → ② μ 與 w_applied → ③ 量 G → ④ 更新 → ⑤ 轉移）。 */
 export const CHART_GUARD_ORDER = String.raw`flowchart TD
-  IN(["這個 block 的旗標<br/>locked、bad-FCW、<br/>低雜訊模式"]) --> G1{"${step(1)} lock detect<br/>失鎖了嗎？"}
-  G1 -- "是" --> LK["進 LOCK：不更新、保持 $w$<br/>重新鎖定後先 VERIFY<br/>（COARSE 中失鎖則<br/>重跑 COARSE）"]
-  G1 -- "否" --> G2{"${step(1)} 有人要求暫停嗎？"}
+%%{init: {"flowchart": {"nodeSpacing": 30, "rankSpacing": 22}}}%%
+  IN(["旗標：locked、<br/>bad-FCW、低雜訊模式"]) --> G1{{"${step(1)} lock detect<br/>失鎖了嗎？"}}
+  G1 -- "是" --> LK["進 LOCK：不更新、保持 $w$<br/>重新鎖定後先 VERIFY<br/>（COARSE 中失鎖則重跑 COARSE）"]
+  G1 -- "否" --> G2{{"${step(1)} 有人要求暫停嗎？"}}
   G2 -- "是：低雜訊模式，或<br/>bad-FCW 且 policy = freeze" --> FZ["進 FREEZE：不更新<br/>請求結束後回到被打斷的狀態"]
   G2 -- "否" --> ST["${step(2)} 依狀態決定 $\mu$ 與 DTC 實際使用的 $w$<br/>（VERIFY 用 $w \pm \Delta$，$\mu = 0$）"]
   ST --> ME["${step(3)} 量這個 block 的 $G_k$"]
   ME --> UP["${step(4)} 更新量 $\mu\,G_k$<br/>max-step 限幅 $\to$ LSB 量化 $\to$ 夾在 $w_{\min}$ 與 $w_{\max}$ 之間"]
-  UP --> G3{"${step(5)} clip detect<br/>連續 $n$ 個 block<br/>卡在邊界？"}
+  UP --> G3{{"${step(5)} clip detect<br/>連續 $n$ 個 block<br/>卡在邊界？"}}
   G3 -- "是" --> CL["退回 last-known-good<br/>RESTART（重試用盡則 FAULT）"]
   G3 -- "否" --> TR["${step(5)} 一般狀態轉移<br/>計數到了、VERIFY 判定、<br/>TRACK 警報"]
   ${FOCUS}
@@ -453,14 +466,15 @@ export const CHART_GUARD_ORDER = String.raw`flowchart TD
   class ST,ME,UP focus
   class LK,FZ,CL warn`
 
-/** §14.7：VERIFY 的判定（F-14.21）。K̂ = (Ḡ(−Δ) − Ḡ(+Δ))/(2Δ)，δ̂ = ½(Ḡ(+Δ) + Ḡ(−Δ))/K̂。 */
+/** §14.7：VERIFY 的判定（F-14.21）。K̂ = (Ḡ(−Δ) − Ḡ(+Δ))/(2Δ)，δ̂ = ½(Ḡ(+Δ) + Ḡ(−Δ))/K̂。第一條寫 Q2 → Q3 是為了排版：這樣 FAULT 排在左邊，「否」的兩條線不相交。 */
 export const CHART_VERIFY_DECISION = String.raw`flowchart TD
+${TIGHT}
+  Q2 -- "否" --> Q3{{"重試次數用完了嗎？"}}
   VF["VERIFY：暫存器 $w$ 不動<br/>前半視窗 DTC 用 $w + \Delta$，後半用 $w - \Delta$"] --> EST["$\hat K = (\bar G(-\Delta) - \bar G(+\Delta))/(2\Delta)$<br/>$\hat\delta = \tfrac{1}{2}(\bar G(+\Delta) + \bar G(-\Delta))/\hat K$"]
-  EST --> Q1{"$\hat K \gt z\,\mathrm{se}$ ？<br/>極性正確、看得到訊號"}
+  EST --> Q1{{"$\hat K \gt z\,\mathrm{se}$ ？<br/>極性正確、看得到訊號"}}
   Q1 -- "否：有 LKG 就先還原" --> FAULT["FAULT<br/>不再更新"]
-  Q1 -- "是" --> Q2{"$|\hat\delta| \le$ 容許值 ？"}
+  Q1 -- "是" --> Q2{{"$|\hat\delta| \le$ 容許值 ？"}}
   Q2 -- "是" --> FINE["把 $w$ 記成 last-known-good<br/>進 FINE"]
-  Q2 -- "否" --> Q3{"重試次數用完了嗎？"}
   Q3 -- "還沒" --> COARSE["回 COARSE 再收一次"]
   Q3 -- "用完了" --> FAULT
   ${PASS}

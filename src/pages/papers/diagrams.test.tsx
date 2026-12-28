@@ -4,7 +4,7 @@ import { installMermaidSvgShim, renderMermaidForTest, unicodeMathIn } from '@/co
 import { kq } from '@/simulation/models/comparator'
 import { blockSignGmacStep, gainScale, type ConventionInput } from './bridge'
 import * as D from './diagrams'
-import { CHART_CONVENTION_BRIDGE, CHART_NUMBER_SOURCES, CHART_PAPER_MAP, PAPER_MAP, PAPERS_CHARTS } from './diagrams'
+import { CHART_CONVENTION_BRIDGE, CHART_NUMBER_SOURCES, CHART_PAPER_MAP, CHART_PAPER_MAP_UPDATE, PAPER_MAP, PAPERS_CHARTS } from './diagrams'
 import PapersPage, { SYMBOLS } from './index'
 import { PAPERS, READING_PATH_CHART } from './references'
 import { renderPage } from '@/test/renderPage'
@@ -104,11 +104,11 @@ function labelHazard(text: string): string | null {
 }
 
 describe('Papers 的 Mermaid 圖：清單', () => {
-  it('共 4 張（閱讀路線圖 + 3 張新圖）；diagrams.ts 匯出的每一張都在清單裡', () => {
-    expect(PAPERS_CHARTS.map((c) => c.name)).toEqual(['CHART_NUMBER_SOURCES', 'READING_PATH_CHART', 'CHART_PAPER_MAP', 'CHART_CONVENTION_BRIDGE'])
-    expect(PAPERS_CHARTS.map((c) => c.section)).toEqual(['§1', '§2', '§3', '§4'])
+  it('共 5 張（閱讀路線圖 + 4 張）；diagrams.ts 匯出的每一張都在清單裡', () => {
+    expect(PAPERS_CHARTS.map((c) => c.name)).toEqual(['CHART_NUMBER_SOURCES', 'READING_PATH_CHART', 'CHART_PAPER_MAP', 'CHART_PAPER_MAP_UPDATE', 'CHART_CONVENTION_BRIDGE'])
+    expect(PAPERS_CHARTS.map((c) => c.section)).toEqual(['§1', '§2', '§3', '§3', '§4'])
     const exported = Object.entries(D).filter(([, v]) => typeof v === 'string' && /^(flowchart|stateDiagram|sequenceDiagram)/.test(v as string))
-    expect(exported.map(([k]) => k).sort()).toEqual(['CHART_CONVENTION_BRIDGE', 'CHART_NUMBER_SOURCES', 'CHART_PAPER_MAP'])
+    expect(exported.map(([k]) => k).sort()).toEqual(['CHART_CONVENTION_BRIDGE', 'CHART_NUMBER_SOURCES', 'CHART_PAPER_MAP', 'CHART_PAPER_MAP_UPDATE'])
     for (const [k, v] of exported) expect(PAPERS_CHARTS.find((c) => c.name === k)?.chart).toBe(v)
     expect(PAPERS_CHARTS.find((c) => c.name === 'READING_PATH_CHART')?.chart).toBe(READING_PATH_CHART)
   })
@@ -132,7 +132,7 @@ describe('Papers 的 Mermaid 圖（真正的 mermaid parser）', () => {
     }
   }, 60000)
 
-  it('版面：四張都是直向（TB／TD）。文獻對照圖是一圈迴路、換算圖有四條並排的輸入，橫向（LR）會寬到 1800–1900 px 而要橫向捲動（teaching-style §8「版面寬度」）', () => {
+  it('版面：五張都是直向（TB／TD）。文獻對照圖是一圈迴路、換算圖有四條並排的輸入，橫向（LR）會寬到 1800–1900 px 而要橫向捲動（teaching-style §8「版面寬度」）', () => {
     for (const c of PAPERS_CHARTS) expect(c.chart, c.name).toMatch(/^flowchart (TB|TD)\n/)
   })
 
@@ -155,13 +155,15 @@ describe('Papers 的 Mermaid 圖（真正的 mermaid parser）', () => {
     expect(CHART_NUMBER_SOURCES).toContain('class NO warn')
   })
 
-  it('文獻對照圖：D1–D7 各出現一次；每個方塊標的章節都在該文獻的「本站相關頁面」裡；迴路首尾相接', async () => {
+  it('文獻對照圖（訊號側、更新側兩張）：D1–D7 各出現一次；每個方塊標的章節都在該文獻的「本站相關頁面」裡；兩張接起來迴路首尾相接', async () => {
     const g = await flow(CHART_PAPER_MAP)
+    const u = await flow(CHART_PAPER_MAP_UPDATE)
+    const both = `${CHART_PAPER_MAP}\n${CHART_PAPER_MAP_UPDATE}`
     // 每份文獻恰好掛在一個方塊上
     expect(PAPER_MAP.flatMap((m) => m.papers).sort()).toEqual(PAPERS.map((p) => p.id).sort())
-    for (const p of PAPERS) expect((CHART_PAPER_MAP.match(new RegExp(`\\b${p.id}\\b`, 'g')) ?? []).length, p.id).toBe(1)
+    for (const p of PAPERS) expect((both.match(new RegExp(`\\b${p.id}\\b`, 'g')) ?? []).length, p.id).toBe(1)
     for (const m of PAPER_MAP) {
-      const text = nodeText(g, m.node)
+      const text = nodeText(['UPD', 'DLY', 'QNT'].includes(m.node) ? u : g, m.node)
       expect(text, m.node).not.toBe('')
       for (const id of m.papers) {
         expect(text, `${m.node} 應標出 ${id}`).toContain(id)
@@ -172,25 +174,33 @@ describe('Papers 的 Mermaid 圖（真正的 mermaid parser）', () => {
     }
     // 沒有文獻的方塊（殘差、comparator）不標 D 編號
     for (const id of ['RES', 'CMP']) expect(nodeText(g, id)).not.toMatch(/D\d/)
-    // 迴路：code → 殘差 → H_PD → comparator → GMAC → 累加 → 延遲 → 量化 → 回到殘差；regressor 另有一條到 GMAC
-    const loop = ['X', 'RES', 'HPD', 'CMP', 'GMAC', 'UPD', 'DLY', 'QNT', 'RES']
-    for (let i = 0; i + 1 < loop.length; i++) expect(hasEdge(g, loop[i], loop[i + 1]), `${loop[i]} → ${loop[i + 1]}`).toBe(true)
+    for (const [graph, id] of [[u, 'RES'], [u, 'GMAC'], [g, 'W']] as const) expect(nodeText(graph, id), id).not.toMatch(/D\d/)
+    // 迴路：code → 殘差 → H_PD → comparator → GMAC（換圖）→ 累加 → 延遲 → 量化 →（換圖）回到殘差；regressor 另有一條到 GMAC
+    const signal = ['X', 'RES', 'HPD', 'CMP', 'GMAC']
+    for (let i = 0; i + 1 < signal.length; i++) expect(hasEdge(g, signal[i], signal[i + 1]), `${signal[i]} → ${signal[i + 1]}`).toBe(true)
+    const update = ['GMAC', 'UPD', 'DLY', 'QNT', 'RES']
+    for (let i = 0; i + 1 < update.length; i++) expect(hasEdge(u, update[i], update[i + 1]), `${update[i]} → ${update[i + 1]}`).toBe(true)
+    expect(hasEdge(g, 'W', 'RES')).toBe(true)
+    expect(nodeText(g, 'W')).toContain('下一張圖')
+    expect(nodeText(u, 'GMAC')).toContain('上一張圖')
+    expect(nodeText(u, 'RES')).toContain('reference 端 DTC')
     expect(edgeText(g, 'X', 'GMAC')).toBe('regressor $x[n]$')
     // comparator 的輸入是 PD 的輸出 e[n]（docs/assumptions.md §2a），不是 DTC 或 divider
     expect(edgeText(g, 'HPD', 'CMP')).toBe('PD 輸出 $e[n]$')
     expect(g.edges.filter((e) => e.end === 'CMP').map((e) => e.start)).toEqual(['HPD'])
     // DTC 補償的是 reference 端；圖上沒有 divider／feedback 路徑上的 DTC
     expect(nodeText(g, 'RES')).toContain('reference 端 DTC')
-    expect(CHART_PAPER_MAP).not.toMatch(/divider|DIV|除頻|回授路徑/)
+    expect(both).not.toMatch(/divider|DIV|除頻|回授路徑/)
     expect(edgeText(g, 'CMP', 'GMAC')).toBe('$q[n]$')
-    expect(edgeText(g, 'GMAC', 'UPD')).toBe('$G_k$')
-    expect(edgeText(g, 'QNT', 'RES')).toBe('$w$')
+    expect(edgeText(u, 'GMAC', 'UPD')).toBe('$G_k$')
+    expect(edgeText(u, 'QNT', 'RES')).toBe('$w$')
+    expect(edgeText(g, 'W', 'RES')).toBe('$w$')
     // 公式與極性（標籤原始碼就是 LaTeX）：殘差 (a − w)·x[n]（δ = a − w）、q = sign(e)、G_k 是平均、w_(k+1) = w_k + μ·G_k
     expect(nodeText(g, 'RES')).toContain(String.raw`$(a - w)\,x[n]$`)
     expect(nodeText(g, 'HPD')).toContain(String.raw`$H_{\mathrm{PD}}$`)
     expect(nodeText(g, 'CMP')).toContain(String.raw`$q[n] = \operatorname{sign}(e[n])$`)
     expect(nodeText(g, 'GMAC')).toContain(String.raw`$G_k = \frac{1}{N}\sum q[n]\,x[n]$`)
-    expect(nodeText(g, 'UPD')).toContain(String.raw`$w_{k+1} = w_k + \mu\,G_k$`)
+    expect(nodeText(u, 'UPD')).toContain(String.raw`$w_{k+1} = w_k + \mu\,G_k$`)
   })
 
   it('文獻對照圖上的運算就是 bridge.ts 的 blockSignGmacStep：照著圖算一個 block，G 與新的 w 完全相同', () => {
@@ -251,9 +261,9 @@ describe('Papers 的 Mermaid 圖（真正的 mermaid parser）', () => {
         expect(unicodeMathIn(textPieces(label).join(' ')), `${c.name}：${label}`).toEqual([])
       }
     }
-    // 三張新圖都真的有公式（閱讀路線圖 READING_PATH_CHART 是文獻名稱的流程圖，沒有公式）
-    for (const c of [CHART_NUMBER_SOURCES, CHART_PAPER_MAP, CHART_CONVENTION_BRIDGE]) expect(mathLabelCount(c)).toBeGreaterThanOrEqual(1)
-    expect(mathLabelCount(CHART_PAPER_MAP)).toBeGreaterThanOrEqual(10)
+    // 四張圖都真的有公式（閱讀路線圖 READING_PATH_CHART 是文獻名稱的流程圖，沒有公式）
+    for (const c of [CHART_NUMBER_SOURCES, CHART_PAPER_MAP, CHART_PAPER_MAP_UPDATE, CHART_CONVENTION_BRIDGE]) expect(mathLabelCount(c)).toBeGreaterThanOrEqual(1)
+    expect(mathLabelCount(CHART_PAPER_MAP) + mathLabelCount(CHART_PAPER_MAP_UPDATE)).toBeGreaterThanOrEqual(10)
     expect(mathLabelCount(CHART_CONVENTION_BRIDGE)).toBeGreaterThanOrEqual(12)
   })
 
@@ -285,7 +295,7 @@ describe('Papers 的 Mermaid 圖（真正的 mermaid parser）', () => {
 })
 
 describe('Papers 頁面上的方塊圖與符號表（teaching-style §5、§8）', () => {
-  it('4 張圖各出現一次、順序與清單相同、都有圖說；新的三張有「先看…再看…」導讀並放在對應的表格／推導之前；符號表在頁尾（id="symbols"），頁首只留一行按鈕', () => {
+  it('5 張圖各出現一次、順序與清單相同、都有圖說；新的三張有「先看…再看…」導讀並放在對應的表格／推導之前；符號表在頁尾（id="symbols"），頁首只留一行按鈕', () => {
     localStorage.setItem('lmspll.mode', 'beginner')
     const { container } = renderPage(<PapersPage />, { url: '/papers' })
     const before = (a: Element | null, b: Element | null, msg: string) => {
@@ -306,7 +316,7 @@ describe('Papers 頁面上的方塊圖與符號表（teaching-style §5、§8）
       expect(BAD.test(cap), cap).toBe(false)
     }
     // ③ 新的三張：導讀「先看…再看…」含 KaTeX，並對照圖上的方塊
-    for (const name of ['CHART_NUMBER_SOURCES', 'CHART_PAPER_MAP', 'CHART_CONVENTION_BRIDGE']) {
+    for (const name of ['CHART_NUMBER_SOURCES', 'CHART_PAPER_MAP', 'CHART_PAPER_MAP_UPDATE', 'CHART_CONVENTION_BRIDGE']) {
       const walk = el(name).closest('.papers-diagram')?.querySelector('.c-chapter-fig-walk')
       expect(walk?.textContent, name).toContain('先看')
       expect(walk?.textContent, name).toContain('再看')
@@ -330,11 +340,13 @@ describe('Papers 頁面上的方塊圖與符號表（teaching-style §5、§8）
       ['CHART_NUMBER_SOURCES', 'papers-policy'],
       ['READING_PATH_CHART', 'papers-path'],
       ['CHART_PAPER_MAP', 'papers-list'],
+      ['CHART_PAPER_MAP_UPDATE', 'papers-list'],
       ['CHART_CONVENTION_BRIDGE', 'papers-conventions'],
     ]
     for (const [name, section] of inside) expect(el(name).closest(`#${section}`), `${name} 應在 #${section} 內`).toBeTruthy()
     before(el('CHART_NUMBER_SOURCES'), container.querySelector('#papers-policy table'), '數字來源圖在三種類別的表格之前')
-    before(el('CHART_PAPER_MAP'), container.querySelector('#papers-D1'), '文獻對照圖在第一張文獻卡之前')
+    before(el('CHART_PAPER_MAP'), el('CHART_PAPER_MAP_UPDATE'), '訊號側在更新側之前')
+    before(el('CHART_PAPER_MAP_UPDATE'), container.querySelector('#papers-D1'), '文獻對照圖在第一張文獻卡之前')
     before(el('CHART_CONVENTION_BRIDGE'), container.querySelector('[id="formula-F-PR.1"]'), '步長換算圖在「差 2 倍」的推導之前')
     before(container.querySelector('#papers-conventions table'), el('CHART_CONVENTION_BRIDGE'), '步長換算圖在手算例的表格之後')
 

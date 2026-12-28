@@ -111,7 +111,9 @@ const proseOf = (label: string) =>
     .map((t) => t.trim())
     .filter((t) => t.length > 0)
 /** 原始碼中所有雙引號標籤的內容（節點、連線、subgraph 標題）。 */
-const labelsOf = (chart: string) => (chart.match(/"[^"\n]*"/g) ?? []).map((l) => l.slice(1, -1))
+/** 去掉第二行的 `%%{init: …}%%`（版面間距設定；它的雙引號不是標籤） */
+const noInit = (chart: string): string => chart.replace(/^%%\{init:.*\}%%\n/m, '')
+const labelsOf = (chart: string) => (noInit(chart).match(/"[^"\n]*"/g) ?? []).map((l) => l.slice(1, -1))
 /** 原始碼中含公式的雙引號標籤（節點、連線、subgraph 標題）：Mermaid 會把每一個合併成一個 KaTeX 區塊。 */
 const mathLabelsOf = (chart: string) => chart.match(/"[^"\n]*\$[^"\n]*"/g) ?? []
 /** 原始碼裡所有 `$...$` 的 TeX 內容。 */
@@ -517,8 +519,8 @@ describe('Ch05 方塊圖：與正文公式一致', () => {
     expect(edgeOf(g.edges, 'DIV', 'PD').raw).toMatch(/^\$\+ a \\cdot x\[n\]\$/)
     expect(edgeOf(g.edges, 'DIV', 'PD').raw).toContain('（feedback edge 早到）')
     expect(edgeOf(g.edges, 'JIT', 'PD').raw).toBe('$+ v[n]$')
-    expect(chartOf('hwMap')).toContain('DTC -- "$- w_k \\cdot x[n]$<br/>（DTC 補償量：reference 少延遲）" --> PD')
-    expect(chartOf('hwMap')).toContain('DIV -- "$+ a \\cdot x[n]$<br/>（feedback edge 早到）" --> PD')
+    expect(chartOf('hwMap')).toContain('DTC -- "$- w_k \\cdot x[n]$（DTC 補償量：reference 少延遲）" --> PD')
+    expect(chartOf('hwMap')).toContain('DIV -- "$+ a \\cdot x[n]$（feedback edge 早到）" --> PD')
     // 不會被讀成「提前了 −w_k·x[n]」「DTC 延遲 feedback edge」：圖上沒有「提前」「晚到」「推回」這些字
     for (const word of ['提前', '晚到', '推回', '插入']) expect(chartOf('hwMap'), word).not.toContain(word)
     // PD 節點與 DTC 節點的文字：e = t_ref′ − t_fb = s + v、s = (a − w_k)·x（極性 δ = a − w）；τ_DTC = T_0 − w_k·x（code 越大延遲越短）

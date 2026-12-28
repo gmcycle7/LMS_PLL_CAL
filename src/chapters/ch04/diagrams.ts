@@ -59,8 +59,9 @@ export const TP2 = String.raw`$\text{\textcircled{2}}$`
  * 只調宣告順序（divider control 留在框裡，試過九百多種排列）消不掉那個交叉。
  */
 export const CONCEPT_FAST_LOOP = String.raw`flowchart TB
+%%{init: {"flowchart": {"nodeSpacing": 30, "rankSpacing": 18}}}%%
   RES["Fractional residue<br/>code $x[n]$（無因次）"]
-  FCW["FCW $= N_\mathrm{int} + \mathrm{frac}$"] --> DSM["Delta-Sigma modulator<br/>累加器 $s[n]$"]
+  DSM["FCW $= N_\mathrm{int} + \mathrm{frac}$<br/>Delta-Sigma modulator<br/>累加器 $s[n]$"]
   DSM -- "carry $y[n]$" --> DIVCTL["Divider control<br/>$N_\mathrm{int} + y[n]$"]
   DSM -- "residue $s[n] / M$" --> RES
   RES --> GC["Gain code correction<br/>$w_k\,x[n]$"]
@@ -95,15 +96,15 @@ ${CLASSES}
  *    PD 方塊的第二行寫明它的另一個輸入是 feedback edge，免得看起來像只有一個輸入的 PD（只能寫兩行：寫成三行，jsdom 估計的圖高就超過 1500 px 的上限）。
  */
 export const CONCEPT_LMS_LOOP = String.raw`flowchart TB
+%%{init: {"flowchart": {"nodeSpacing": 28, "rankSpacing": 18, "subGraphTitleMargin": {"top": 2, "bottom": 10}}}}%%
   DTC["reference 端 DTC 的 delay<br/>$= T_0 - w_k\,x[n] + d(x)$"] -- "延遲後的 reference edge" --> PD["Phase detector / BBPD<br/>另一輸入：feedback edge"]
   PD -- "＋ PD 量到的時間誤差" --> SUM(("＋"))
   NOISE["comparator 前雜訊 $v[n]$<br/>RMS $\sigma_v$"] -- "＋ $v[n]$" --> SUM
   RES["Fractional residue<br/>code $x[n]$（無因次）"]
   subgraph LMSLOOP["LMS 校正迴路（block rate）"]
-    ALIGN["Code alignment<br/>$x[n-D]$ 或 filtered-x<br/>$u_f[n-D]$"] -- "$x_\mathrm{ref}[n]$" --> GMAC["GMAC<br/>$S_k = \sum q[n]\,x_\mathrm{ref}[n]$"]
+    ALIGN["Code alignment<br/>$x[n-D]$ 或 filtered-x<br/>$u_f[n-D]$"] -- "$x_\mathrm{ref}[n]$" --> GMAC["GMAC：$S_k = \sum q[n]\,x_\mathrm{ref}[n]$<br/>Normalize：$G_k = S_k / N$"]
     CMP["1-bit comparator<br/>$b[n] = 1$ 若 $e[n] \ge 0$<br/>$q[n] = 2b[n] - 1$"] -- "$q[n]$" --> GMAC
-    GMAC -- "$S_k$" --> SCALE["Normalize $G_k = S_k / N$<br/>step $\mu$"]
-    SCALE -- "$\mu\,G_k$" --> ACC["Gain accumulator<br/>$w_{k+1} = w_k + \mu\,G_k$"]
+    GMAC -- "$G_k$" --> ACC["Gain accumulator（step $\mu$）<br/>$w_{k+1} = w_k + \mu\,G_k$"]
   end
   SUM -. "PD 輸出 $e[n]$（fs）<br/>也送進 loop filter" .-> CMP
   RES -- "code $x[n]$" --> ALIGN
@@ -111,7 +112,7 @@ export const CONCEPT_LMS_LOOP = String.raw`flowchart TB
   RES --> GC
   GC --> DTC
 ${CLASSES}
-  class GMAC,SCALE,ACC focus`
+  class GMAC,ACC focus`
 
 // ───────────────────────────────────────────────────────────────────────────
 // §2 Fractional residue
@@ -124,6 +125,7 @@ ${CLASSES}
  * divider 的輸出直接進 PD，不經過 DTC。
  */
 export const RESIDUE_ACCUMULATOR = String.raw`flowchart TB
+%%{init: {"flowchart": {"nodeSpacing": 30, "rankSpacing": 26}}}%%
   KF["FCW 小數字 $K_\mathrm{F}$<br/>$\mathrm{frac} = K_\mathrm{F} / M$"] -- "＋" --> ADD(("＋"))
   REG["$z^{-1}$ 暫存器<br/>$B_\mathrm{dsm}$ bits<br/>$M = 2^{B_\mathrm{dsm}}$"] -- "＋ $s[n-1]$" --> ADD
   ADD -- "$t[n] = s[n-1] + K_\mathrm{F}$" --> WRAP["溢位判斷（mod $M$）<br/>$t[n] \ge M$ 時 $y[n] = 1$<br/>否則 $y[n] = 0$<br/>$s[n] = t[n] - M\,y[n]$"]
@@ -183,6 +185,7 @@ export const RTL_DATAFLOW = String.raw`flowchart LR
  * 加法點的輸出 e[n] 就是 comparator 看到的 PD 輸出。
  */
 export const NOISE_FEEDBACK = String.raw`flowchart TB
+%%{init: {"flowchart": {"nodeSpacing": 28, "rankSpacing": 22, "padding": 8}}}%%
   A["真實 gain $a$"] -- "＋" --> SUB(("＋"))
   SUB -- "$\delta_k = a - w_k$" --> MUL(("$\times$"))
   XC["code $x[n]$"] --> MUL
@@ -252,6 +255,7 @@ ${CLASSES}
 
 /** GMAC 在估計什麼：左欄是實際訊號（sample rate），右欄是取期望值後的小訊號等效（F-04.4）。 */
 export const GMAC_MEAN_MODEL = String.raw`flowchart LR
+%%{init: {"flowchart": {"nodeSpacing": 30, "rankSpacing": 18}}}%%
   subgraph REAL["實際訊號（sample rate）"]
     direction TB
     D1["$\delta_k = a - w_k$<br/>block $k$ 內固定"] --> M1["$\times u[n]$<br/>有效 regressor"]
@@ -288,6 +292,7 @@ ${CLASSES}
 
 /** 條件取負的 GMAC datapath（XOR + carry-in，一個加法器）與各級位元寬度（F-04.8）。 */
 export const NEGATE_DATAPATH = String.raw`flowchart LR
+%%{init: {"flowchart": {"nodeSpacing": 30, "rankSpacing": 26}}}%%
   subgraph FAST["sample rate（每個 sample 一次）"]
     direction TB
     X["對齊後的 code<br/>$x_\mathrm{int}[n]$<br/>二補數 $B_x$ bits"] --> SE["符號延伸<br/>$B_x \to B_\mathrm{acc}$ bits"]
@@ -328,6 +333,7 @@ ${CLASSES}
 
 /** §5 的地圖：定點 datapath 上每一級的位元寬度、兩個截斷點，以及 §5.1–§5.6 各在講哪一格。 */
 export const FIXED_DATAPATH = String.raw`flowchart LR
+%%{init: {"flowchart": {"nodeSpacing": 30, "rankSpacing": 18}}}%%
   subgraph GM["GMAC：一個 block 的平均"]
     direction TB
     P["條件取負 $q\,x_\mathrm{int}$<br/>$B_x + 1$ bits（$\S 5.4$）"] --> ACC["GMAC 累加器 $S$<br/>$B_\mathrm{acc}$ bits（$\S 5.1$）"]
@@ -411,6 +417,7 @@ ${CLASSES}
  * 例子是 6-bit：−32 取負應為 +32；diagrams.test.tsx 以 gmac.ts 的 negateExtended / negateInplace 驗算。
  */
 export const NEGATE_BUG = String.raw`flowchart TB
+%%{init: {"flowchart": {"nodeSpacing": 30, "rankSpacing": 26}}}%%
   X["最負 code<br/>$x_\mathrm{int} = -2^{B_x-1}$<br/>例：6-bit 的 $-32$<br/>出現機率 $p_\mathrm{min} = 1/64$"] --> Q["comparator $b = 0$（$q = -1$）<br/>機率 $\Phi(\delta/\sigma_v)$<br/>此時要加的是 $-x_\mathrm{int} = +32$"]
   Q --> OK["先延伸到 $B_x + 1$ bits<br/>再取負：$+32$ 放得下"]
   Q --> BUG["在 $B_x$ bits 內取負<br/>結果 $+32$ 超出 6-bit 範圍<br/>wrap 回 $-32$"]
@@ -425,6 +432,7 @@ ${CLASSES}
 
 /** Gain accumulator 超出範圍時的三種處理：anti-windup／只 clamp 輸出（windup）／wrap（F-04.12）。 */
 export const ANTI_WINDUP = String.raw`flowchart TB
+%%{init: {"flowchart": {"nodeSpacing": 30, "rankSpacing": 26}}}%%
   DW["更新量 $\Delta W \approx \mu\,G_k$"] -- "＋" --> ADD(("＋"))
   W["gain accumulator $W$<br/>$z^{-1}$，每個 block 一拍"] -- "＋ $W_k$" --> ADD
   ADD -- "$W_k + \Delta W$" --> MODE{"超出範圍時<br/>怎麼處理？"}
@@ -446,6 +454,7 @@ ${CLASSES}
  * 超出就夾住（紅：∂e/∂w = 0，sign-LMS 沒有梯度可跟、要 freeze）→ PD 的誤差多了 e_q，σ_v,eff² = σ_v² + Δ²/12。
  */
 export const DTC_RANGE = String.raw`flowchart TB
+%%{init: {"flowchart": {"nodeSpacing": 30, "rankSpacing": 26, "padding": 9}}}%%
   BUD["$T_0$ 預算（F-04.20）<br/>$R \ge T_\mathrm{vco}(1+\varepsilon)+\mathrm{INL}+2h$<br/>$T_0 = h+\mathrm{INL}+T_\mathrm{vco}(1+\varepsilon)$<br/>$\Delta = R/(2^{B_\mathrm{dtc}}-1)$"]
   X["code $x[n] \in [0, 1)$<br/>補償量 $w\,x[n]$"]
   WANT["想要的延遲<br/>$\tau = T_0 - w\,x[n]$"]

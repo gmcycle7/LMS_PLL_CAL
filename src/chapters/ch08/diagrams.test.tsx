@@ -53,6 +53,7 @@ import {
   ROOT_STATES_CHART,
   STABILITY_CHECK_CHART,
   STATE_SPACE_CHART,
+  STATE_SPACE_OBS_CHART,
   SYNTHESIS_FLOW_CHART,
   SYSTEM_MAP_FOCUS,
   TWO_MARGINS_CHART,
@@ -87,12 +88,13 @@ const SECTION_OF: Record<Ch08ChartName, string> = {
   DUAL_SIGNAL_FLOW_CHART: 'ch08-dual-loop',
   LATENCY_SPLIT_CHART: 'ch08-dual-loop',
   DUAL_REGIMES_CHART: 'ch08-dual-loop',
+  STATE_SPACE_OBS_CHART: 'ch08-dual-loop',
   STATE_SPACE_CHART: 'ch08-dual-loop',
   STABILITY_CHECK_CHART: 'ch08-dual-loop',
   UNIFIED_LOOP_CHART: 'ch08-compare',
   SYNTHESIS_FLOW_CHART: 'ch08-handcalc-synthesis',
 }
-/** 規格原有的三張（改寫過）；其餘 16 張是依 teaching-style §8 新增的 */
+/** 規格原有的三張（改寫過）；其餘 17 張是依 teaching-style §8 新增的 */
 const ORIGINAL_CHARTS: Ch08ChartName[] = ['ROADMAP_CHART', 'FIRST_ORDER_CHART', 'DUAL_LOOP_CHART']
 const posMod = (x: number, m: number) => ((x % m) + m) % m
 const deg = (rad: number) => (rad * 180) / Math.PI
@@ -118,6 +120,7 @@ interface ParsedDb {
   getEdges?: () => FlowEdge[]
   getActors?: () => Map<string, unknown>
   getMessages?: () => SeqMessage[]
+  getSubGraphs?: () => { id: string }[]
 }
 
 /** 用真正的 mermaid parser 取得圖的結構（節點、連線、標籤），不靠 regex 猜 */
@@ -177,7 +180,9 @@ const flat = (t: string | undefined) => (t ?? '').replace(/<br\s*\/?>/gi, '').re
 async function labelLines(chart: string): Promise<string[]> {
   const { db } = await parsed(chart)
   const raw: string[] = []
-  if (db.getVertices) for (const v of db.getVertices().values()) raw.push(v.text ?? '')
+  // 連線的端點若是 subgraph 的 id，parser 會把它也記成一個 vertex（文字就是 id），不是畫出來的標籤
+  const subIds = new Set((db.getSubGraphs?.() ?? []).map((g) => g.id))
+  if (db.getVertices) for (const v of db.getVertices().values()) if (!subIds.has(v.id)) raw.push(v.text ?? '')
   if (db.getEdges) for (const e of db.getEdges()) raw.push(e.text ?? '')
   if (db.getMessages) for (const m of db.getMessages()) raw.push(m.message ?? '')
   return raw
@@ -209,10 +214,10 @@ beforeAll(() => {
 })
 
 describe('Ch08 Mermaid 圖：語法、大小與標籤（真正的 mermaid parser）', () => {
-  it('本章共有 19 張 Mermaid 原始碼（16 張新增 + 3 張原有），內容不重複；diagrams.ts 匯出的每一張都在清單裡', () => {
-    expect(CHARTS).toHaveLength(19)
-    expect(new Set(CHARTS.map(([, c]) => c)).size).toBe(19)
-    expect(CHARTS.filter(([name]) => !ORIGINAL_CHARTS.includes(name))).toHaveLength(16)
+  it('本章共有 20 張 Mermaid 原始碼（17 張新增 + 3 張原有），內容不重複；diagrams.ts 匯出的每一張都在清單裡', () => {
+    expect(CHARTS).toHaveLength(20)
+    expect(new Set(CHARTS.map(([, c]) => c)).size).toBe(20)
+    expect(CHARTS.filter(([name]) => !ORIGINAL_CHARTS.includes(name))).toHaveLength(17)
     // 沒有「寫了卻沒登錄、所以沒被測到也沒放上頁面」的圖
     const exported = Object.entries(DIAGRAMS).filter(([, v]) => typeof v === 'string' && /^(flowchart|sequenceDiagram|stateDiagram)/.test(v as string))
     expect(exported.map(([k]) => k).sort()).toEqual(CHARTS.map(([k]) => k).sort())
@@ -220,7 +225,7 @@ describe('Ch08 Mermaid 圖：語法、大小與標籤（真正的 mermaid parser
     // 每張圖都指定了所在小節，順序與頁面相同；每個主要小節至少一張，§8.1–§8.4 各三張以上
     expect(Object.keys(SECTION_OF)).toEqual(CHARTS.map(([k]) => k))
     const perSection = (id: string) => CHARTS.filter(([k]) => SECTION_OF[k] === id).length
-    expect(['ch08-intro', 'ch08-polarity', 'ch08-first-order', 'ch08-delay', 'ch08-dual-loop', 'ch08-compare', 'ch08-handcalc-synthesis'].map(perSection)).toEqual([1, 3, 3, 4, 6, 1, 1])
+    expect(['ch08-intro', 'ch08-polarity', 'ch08-first-order', 'ch08-delay', 'ch08-dual-loop', 'ch08-compare', 'ch08-handcalc-synthesis'].map(perSection)).toEqual([1, 3, 3, 4, 7, 1, 1])
     expect(SYSTEM_MAP_FOCUS).toEqual(['gmac', 'scale', 'acc'])
   })
 
@@ -283,8 +288,8 @@ describe('Ch08 Mermaid 圖：語法、大小與標籤（真正的 mermaid parser
         'DUAL_SIGNAL_FLOW_CHART.FS:2+0-',
         'DUAL_SIGNAL_FLOW_CHART.FI:1+1-',
         'DUAL_SIGNAL_FLOW_CHART.QI:1+1-',
-        'STATE_SPACE_CHART.SS:2+0-',
-        'STATE_SPACE_CHART.SG:2+0-',
+        'STATE_SPACE_OBS_CHART.SS:2+0-',
+        'STATE_SPACE_OBS_CHART.SG:2+0-',
         'STATE_SPACE_CHART.SD:1+1-',
         'UNIFIED_LOOP_CHART.S:1+1-',
       ].sort(),
@@ -322,7 +327,7 @@ describe('Ch08 Mermaid 圖：語法、大小與標籤（真正的 mermaid parser
       'TWO_MARGINS_CHART',
       'PHASE_BUDGET_CHART',
       'DUAL_REGIMES_CHART',
-      'STATE_SPACE_CHART',
+      'ROOT_STATES_CHART',
       'STABILITY_CHECK_CHART',
       'SYNTHESIS_FLOW_CHART',
     ]
@@ -364,7 +369,9 @@ describe('Ch08 Mermaid 圖：真的畫一次（@/components/mermaidTestUtils；p
       expect(nodeCount).toBeLessThanOrEqual(14)
       // 畫出來的節點數與 parser 看到的相同（subgraph 的標題不算節點；sequence 圖沒有 flowchart 節點）
       const { db } = await parsed(chart)
-      expect(nodeCount).toBe(db.getVertices ? db.getVertices().size : 0)
+      // （連線的端點若是 subgraph 的 id，parser 會把它也記成一個 vertex，要扣掉）
+      const subIds = new Set((db.getSubGraphs?.() ?? []).map((g) => g.id))
+      expect(nodeCount).toBe(db.getVertices ? [...db.getVertices().keys()].filter((id) => !subIds.has(id)).length : 0)
       expect(nodeCount > 0).toBe(name !== 'PIPELINE_SEQ_CHART')
       // 每一行標籤裡公式以外的文字都真的出現在畫出來的圖上（沒有被 markdown／HTML 解析吃掉）；公式本身由上面的 mathCount 與 KaTeX（TeX 寫錯會丟例外）把關
       const shown = text.replace(/\xa0/g, ' ')
@@ -777,8 +784,8 @@ describe('Ch08 Mermaid 圖：訊號名稱、正負號與箭頭方向和公式一
     }
   }, SLOW)
 
-  it('STATE_SPACE：照圖逐格計算（含直通 d_s）等於 simulateGeneral；四個藍色方塊是 A_s、b_s、c_sᵀ、d_s', async () => {
-    const g = await flow(STATE_SPACE_CHART)
+  it('STATE_SPACE：照圖逐格計算（含直通 d_s）等於 simulateGeneral；四個藍色方塊是 A_s、b_s、c_sᵀ、d_s（兩張圖：觀測動態、繞一圈）', async () => {
+    const g = await flow(STATE_SPACE_OBS_CHART)
     expect(g.into('SS').map((e) => [e.start, e.text])).toEqual([
       ['BS', '$+$'],
       ['AS', '$+$'],
@@ -787,19 +794,24 @@ describe('Ch08 Mermaid 圖：訊號名稱、正負號與箭頭方向和公式一
       ['CT', '$+$'],
       ['DS', '$+$'],
     ])
-    expect(g.into('SD').map((e) => [e.start, e.text])).toEqual([
-      ['MU', String.raw`$\mu\,G_k\,(-)$`],
-      ['ZD', String.raw`$\delta_k\,(+)$`],
-    ])
-    expect(g.edge('SG', 'MU').text).toBe('$G_k$')
-    expect(g.edge('SD', 'ZD').text).toBe(String.raw`$\delta_{k+1}$`)
+    expect(g.edge('SG', 'GO').text).toBe('$G_k$')
     // 四個藍色方塊的符號：A_s、b_s、c_sᵀ、d_s；觀測動態框的標題是 F(z) 的 state-space 式
     expect([g.text('AS'), g.text('BS'), g.text('CT')]).toEqual([String.raw`$\mathbf A_s$`, String.raw`$\mathbf b_s$`, String.raw`$\mathbf c_s^{\mathsf T}$`])
     expect(g.text('DS')).toContain('$d_s$')
-    expect(STATE_SPACE_CHART).toContain(String.raw`subgraph OBS["觀測動態 $F(z) = d_s + \mathbf c_s^{\mathsf T}(z\mathbf I - \mathbf A_s)^{-1}\mathbf b_s$"]`)
-    expect(g.edge('ZD', 'DK')).toBeTruthy()
+    expect(STATE_SPACE_OBS_CHART).toContain(String.raw`subgraph OBS["觀測動態 $F(z) = d_s + \mathbf c_s^{\mathsf T}(z\mathbf I - \mathbf A_s)^{-1}\mathbf b_s$"]`)
     expect(g.edges.filter((e) => e.start === 'DK').map((e) => e.end)).toEqual(['BS', 'DS'])
     for (const id of ['AS', 'BS', 'CT', 'DS']) expect(g.classesOf(id)).toContain('focus')
+    // 第二張：F(z) 縮成一個方塊（藍色），暫存器框是積分器（δ 座標）
+    const loop = await flow(STATE_SPACE_CHART)
+    expect(loop.edge('DK', 'F')).toBeTruthy()
+    expect(loop.edge('F', 'MU').text).toBe('$G_k$')
+    expect(loop.into('SD').map((e) => [e.start, e.text])).toEqual([
+      ['MU', String.raw`$\mu\,G_k\,(-)$`],
+      ['ZD', String.raw`$\delta_k\,(+)$`],
+    ])
+    expect(loop.edge('SD', 'ZD').text).toBe(String.raw`$\delta_{k+1}$`)
+    expect(loop.edge('ZD', 'DK')).toBeTruthy()
+    expect(loop.classesOf('F')).toContain('focus')
 
     const asDrawn = (sys: ObservationSystem, mu: number, steps: number) => {
       const n = sys.A.length
@@ -1244,12 +1256,12 @@ describe('Ch08 頁面：系統地圖、所有方塊圖與章末符號表', () =>
   }
   const sentCharts = () => sent
 
-  /** 章首系統地圖 + 19 張方塊圖：出現順序、圖說、「讀圖」導讀、各節張數，以及「圖在推導之前」 */
+  /** 章首系統地圖 + 20 張方塊圖：出現順序、圖說、「讀圖」導讀、各節張數，以及「圖在推導之前」 */
   async function checkFigures(container: HTMLElement) {
     const figures = Array.from(container.querySelectorAll('figure.c-mermaid'))
     expect(figures).toHaveLength(CHARTS.length + 1)
-    expect(figures).toHaveLength(20)
-    // 第一張是章首的系統地圖（手排的 SVG，不經過 Mermaid）；其餘 19 張依 CH08_CHARTS 的順序各送一次 mermaid.render
+    expect(figures).toHaveLength(21)
+    // 第一張是章首的系統地圖（手排的 SVG，不經過 Mermaid）；其餘 20 張依 CH08_CHARTS 的順序各送一次 mermaid.render
     await waitFor(() => expect(new Set(sentCharts()).size).toBe(CHARTS.length), { timeout: 120_000 })
     const firstSeen = [...new Set(sentCharts())]
     expect(firstSeen).toEqual(CHARTS.map(([, c]) => sanitizeMermaidSource(c)))
@@ -1277,7 +1289,7 @@ describe('Ch08 頁面：系統地圖、所有方塊圖與章末符號表', () =>
     expect(text.indexOf('你在這裡')).toBeLessThan(text.indexOf('先用一個生活例子'))
     expect(mapFigure.closest('section.c-section')).toBeNull()
 
-    // 其餘 19 張：圖說夠長（說明要看什麼）；圖說裡的數學是 KaTeX（沒有殘留的 `$`、沒有用 Unicode 拼的公式）；
+    // 其餘 20 張：圖說夠長（說明要看什麼）；圖說裡的數學是 KaTeX（沒有殘留的 `$`、沒有用 Unicode 拼的公式）；
     // 圖的正後方是一段「讀圖：先看…再…」，把圖上的東西對到公式
     const captions = new Set<string>()
     /** 去掉 KaTeX 之後剩下的純文字（用來檢查「數學有沒有寫在 `$…$` 裡」） */
@@ -1323,18 +1335,19 @@ describe('Ch08 頁面：系統地圖、所有方塊圖與章末符號表', () =>
       DUAL_SIGNAL_FLOW_CHART: ['F-08.10'],
       LATENCY_SPLIT_CHART: ['F-08.11'],
       DUAL_REGIMES_CHART: ['F-08.11', 'F-08.12'],
+      STATE_SPACE_OBS_CHART: ['F-08.14'],
       STATE_SPACE_CHART: ['F-08.13', 'F-08.14'],
       STABILITY_CHECK_CHART: ['F-08.13', 'F-08.14'],
       UNIFIED_LOOP_CHART: ['F-08.2', 'F-08.7', 'F-08.14', 'F-08.16'],
     }
     for (const [name, ids] of Object.entries(cites) as [Ch08ChartName, string[]][]) for (const id of ids) expect(walkOf(name), `${name} 的導讀要提到 ${id}`).toContain(id)
-    // 每個主要小節都有圖：開場一張、§8.1 三張、§8.2 三張、§8.3 四張、§8.4 六張、比較表一張、綜合手算一張
+    // 每個主要小節都有圖：開場一張、§8.1 三張、§8.2 三張、§8.3 四張、§8.4 七張、比較表一張、綜合手算一張
     const figs = (id: string) => Array.from(container.querySelectorAll(`[id="${id}"] figure.c-mermaid`))
     expect(figs('ch08-intro')).toHaveLength(1)
     expect(figs('ch08-polarity')).toHaveLength(3)
     expect(figs('ch08-first-order')).toHaveLength(3)
     expect(figs('ch08-delay')).toHaveLength(4)
-    expect(figs('ch08-dual-loop')).toHaveLength(6)
+    expect(figs('ch08-dual-loop')).toHaveLength(7)
     expect(figs('ch08-compare')).toHaveLength(1)
     expect(figs('ch08-handcalc-synthesis')).toHaveLength(1)
     CHARTS.forEach(([name], i) => expect(figures[i + 1].closest('section.c-section')?.id, name).toBe(SECTION_OF[name]))
@@ -1373,7 +1386,7 @@ describe('Ch08 頁面：系統地圖、所有方塊圖與章末符號表', () =>
     }
   }
 
-  it('beginner 模式：章首有 <SystemMap>、19 張方塊圖全部出現（不藏在進階模式裡）；不展開任何推導，每個符號第一次出現時正文都有一句就地說明', async () => {
+  it('beginner 模式：章首有 <SystemMap>、20 張方塊圖全部出現（不藏在進階模式裡）；不展開任何推導，每個符號第一次出現時正文都有一句就地說明', async () => {
     const { container } = renderChapter('beginner')
     await checkFigures(container)
     // 只看「正文」：排除章末符號表、收合的推導／先備知識、程式碼、互動實驗、手算題、思考題與 KaTeX 的 annotation
@@ -1506,7 +1519,7 @@ describe('Ch08 頁面：系統地圖、所有方塊圖與章末符號表', () =>
     expect(errorSpy).not.toHaveBeenCalled()
   }, SLOW)
 
-  it('engineer 模式：同樣的 20 張圖；符號表在頁面最後（id="symbols"），章首沒有符號表連結，符號表上方的「回到章首」捲回章節 root', async () => {
+  it('engineer 模式：同樣的 21 張圖；符號表在頁面最後（id="symbols"），章首沒有符號表連結，符號表上方的「回到章首」捲回章節 root', async () => {
     const { container } = renderChapter('engineer')
     await checkFigures(container)
 

@@ -114,7 +114,7 @@ export function SystemSection() {
         <FigRef chart={CONCEPT_LMS_LOOP} /> 是<strong>慢</strong>的部分（LMS 校正迴路，每 <Tex>N</Tex> 拍才更新一次）。兩者共用同一個 PD：PD 的輸出 <Tex>{R`e[n]`}</Tex> 一方面推動 loop filter，一方面被 1-bit comparator 取正負號送進 GMAC（comparator 取的是 PD 的輸出，也就是送進 loop filter 的同一個訊號）。
       </p>
       <p>
-        <strong>先看 <FigRef chart={CONCEPT_FAST_LOOP} />（怎麼讀這張圖）：</strong>由上往下讀；左半邊是數位的小數除頻與補償，右邊的框是主 PLL 迴路。左上角是 FCW → DSM：DSM 每一拍吐出兩個東西，進位 <Tex>{R`y[n]`}</Tex>（carry，沿最左邊那條長線往下到 divider control，告訴框裡的 divider 這一拍要不要多除 1）和餘數 <Tex>{R`s[n]/M`}</Tex>（<Tex>{R`s[n]`}</Tex> 是留在累加器裡的數字，<Tex>M</Tex> 是累加器的模數；相除之後就是無因次的 code{' '}
+        <strong>先看 <FigRef chart={CONCEPT_FAST_LOOP} />（怎麼讀這張圖）：</strong>由上往下讀；左半邊是數位的小數除頻與補償，右邊的框是主 PLL 迴路。左上角那一格是 DSM（第一行的 FCW 是它的輸入）：DSM 每一拍吐出兩個東西，進位 <Tex>{R`y[n]`}</Tex>（carry，沿最左邊那條長線往下到 divider control，告訴框裡的 divider 這一拍要不要多除 1）和餘數 <Tex>{R`s[n]/M`}</Tex>（<Tex>{R`s[n]`}</Tex> 是留在累加器裡的數字，<Tex>M</Tex> 是累加器的模數；相除之後就是無因次的 code{' '}
         <Tex>{R`x[n]`}</Tex>，§2 詳述）。<Tex>{R`x[n]`}</Tex> 有兩條去路：一條乘上 gain <Tex>{R`w_k`}</Tex>（gain code correction）去控制框裡的 DTC（預測），另一條直接往下，交給藍色的「LMS 校正迴路」方塊。
         <strong>再看</strong>右邊框裡的主 PLL 迴路，順著訊號走一圈：Reference clock → DTC → PD → PD 輸出 <Tex>{R`e[n]`}</Tex> → loop filter → VCO → divider，再由 divider 的 feedback edge（框裡最右邊那條往上的線）回到 PD。注意 <strong>DTC 在 reference 這一側</strong>，回授路徑上只有 divider；PD 比的是「DTC 延遲後的 reference edge」和「divider 送回來的 feedback edge」。<strong>最後看</strong> PD 下面那個膠囊形的節點「PD 輸出 <Tex>{R`e[n]`}</Tex>」：它一邊（實線）送進 loop filter，一邊（虛線，往左）分接給藍色方塊——LMS 校正迴路的輸入就是這個節點，不是 DTC 或 divider 的輸出。藍色方塊回送的只有一個量：gain <Tex>{R`w_k`}</Tex>（往上回到 gain code correction）。
       </p>
@@ -123,7 +123,7 @@ export function SystemSection() {
       </p>
       <MermaidFig
         chart={CONCEPT_FAST_LOOP}
-        caption={R`規格 §4 概念系統（一）：快的部分。先看左上角 FCW → DSM 吐出的兩條線（carry $y[n]$ 經 divider control 去 divider、餘數變成 code $x[n]$）；再看右邊框裡的主 PLL 迴路：reference → DTC → PD → loop filter → VCO，回授路徑上只有 divider。藍色方塊和快迴路之間只有三條線：進去的是 PD 輸出 $e[n]$（和送進 loop filter 的是同一個節點）與 $x[n]$，出來的是 gain $w_k$。`}
+        caption={R`規格 §4 概念系統（一）：快的部分。先看左上角的 DSM（輸入是 FCW）吐出的兩條線（carry $y[n]$ 經 divider control 去 divider、餘數變成 code $x[n]$）；再看右邊框裡的主 PLL 迴路：reference → DTC → PD → loop filter → VCO，回授路徑上只有 divider。藍色方塊和快迴路之間只有三條線：進去的是 PD 輸出 $e[n]$（和送進 loop filter 的是同一個節點）與 $x[n]$，出來的是 gain $w_k$。`}
         ariaLabel="主 PLL 迴路與小數除頻、DTC 補償的方塊圖：DTC 在 reference 輸入端，回授路徑只有 divider；LMS 校正迴路收成一個方塊，輸入取自 PD 的輸出"
       />
       <p>
@@ -137,7 +137,7 @@ export function SystemSection() {
         ariaLabel="LMS 校正迴路的方塊圖：輸入是 PD 的輸出（含雜訊，和送進 loop filter 的是同一個節點）、comparator、GMAC、正規化與學習率、gain accumulator，最後回到 reference 輸入端的 DTC"
       />
       <p>
-        圖上的對應：<FigRef chart={CONCEPT_LMS_LOOP} /> 藍色的最後一格「Gain accumulator」寫的 <Tex>{R`w_{k+1}=w_k+\mu G_k`}</Tex> 就是入門課的更新式；「GMAC」那一格的 <Tex>{R`S_k=\sum q[n]\,x_\mathrm{ref}[n]`}</Tex> 與下一格的{' '}
+        圖上的對應：<FigRef chart={CONCEPT_LMS_LOOP} /> 藍色的最後一格「Gain accumulator」寫的 <Tex>{R`w_{k+1}=w_k+\mu G_k`}</Tex> 就是入門課的更新式；「GMAC」那一格的兩行 <Tex>{R`S_k=\sum q[n]\,x_\mathrm{ref}[n]`}</Tex> 與{' '}
         <Tex>{R`G_k=S_k/N`}</Tex> 是 §3 的 F-04.3；兩張圖裡 DTC 那一格的補償量 <Tex>{R`w_k\,x[n]`}</Tex> 是 §2 的主題。後面每一節都是把這兩張圖的某一塊放大來看。
       </p>
       <Callout kind="info" title="圖上和規格書原圖不同的地方">

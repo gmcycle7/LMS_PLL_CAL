@@ -301,7 +301,7 @@ describe('Models 頁面（jsdom smoke）', () => {
     expect(down).toHaveBeenCalledTimes(1)
     fireEvent.click(buttonByText(symbols, '↑ 回到頁首'))
     expect(up).toHaveBeenCalledTimes(1)
-    // 方塊圖（docs/teaching-style.md §8）：三張圖各一次、依 MODEL_CHARTS 的順序；圖說是純文字（不用 Unicode 拼數學）；
+    // 方塊圖（docs/teaching-style.md §8）：四張圖各一次、依 MODEL_CHARTS 的順序；圖說是純文字（不用 Unicode 拼數學）；
     // 每張都有「先看…／圖上…」的導讀（含 KaTeX），並放在對應的表格、程式碼與推導之前
     const figs = Array.from(container.querySelectorAll('figure.c-mermaid')) as HTMLElement[]
     expect(figs).toHaveLength(MODEL_CHARTS.length)
@@ -315,7 +315,7 @@ describe('Models 頁面（jsdom smoke）', () => {
       expect(walk?.textContent, cap).toContain('圖上')
       expect(walk?.querySelector('.katex'), cap).toBeTruthy()
     }
-    const [figLevels, figLoop, figPath] = figs
+    const [figLevels, figLoop, figOuter, figPath] = figs
     expect(figLevels.getAttribute('aria-label')).toContain('模型層級')
     expect(figLoop.getAttribute('aria-label')).toContain('兩層迴圈')
     expect(figPath.getAttribute('aria-label')).toContain('GMAC datapath')
@@ -325,6 +325,10 @@ describe('Models 頁面（jsdom smoke）', () => {
     expect(figLoop.closest('section[aria-labelledby="models-s3"]')).toBeTruthy()
     expect(precedes(figLoop, sec(3).querySelector('.c-code, figure.c-code-block, pre'))).toBe(true)
     expect(precedes(figLoop, container.querySelector('[id="formula-F-15.1"]'))).toBe(true)
+    expect(figOuter.getAttribute('aria-label')).toContain('外層方塊圖')
+    expect(figOuter.closest('section[aria-labelledby="models-s3"]')).toBeTruthy()
+    expect(precedes(figLoop, figOuter)).toBe(true)
+    expect(precedes(figOuter, container.querySelector('[id="formula-F-15.1"]'))).toBe(true)
     expect(figPath.closest('section[aria-labelledby="models-s9"]')).toBeTruthy()
     expect(precedes(figPath, sec(9).querySelector('.models-checks'))).toBe(true)
     expect(precedes(figPath, container.querySelector('[id="formula-F-16.1"]'))).toBe(true)

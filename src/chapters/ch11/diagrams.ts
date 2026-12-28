@@ -70,7 +70,7 @@ export const CHART_ERROR_SOURCES = String.raw`flowchart TB
   GC["gain correction<br/>補償量 $w \cdot x$"]
   REF["Reference clock"]
   B["PD / comparator<br/>offset $b$"]
-  ECC["code-correlated<br/>干擾 $\varepsilon_{cc}$<br/>$= \kappa \cdot x$"]
+  ECC["code-correlated 干擾<br/>$\varepsilon_{cc} = \kappa \cdot x$"]
   V["隨機雜訊 $v$"]
   DTC["reference 端的 DTC<br/>$t_\mathrm{ref}' = T_0 - w \cdot x + d(x)$"]
   PD(("PD"))
@@ -78,7 +78,7 @@ export const CHART_ERROR_SOURCES = String.raw`flowchart TB
   Q["1-bit comparator<br/>$q = \operatorname{sign}(e)$"]
   LF["主 PLL loop filter 與 VCO<br/>（積分路徑：DC null）"]
   DSM["DSM／累加器<br/>餘數 code $x[n]$"]
-  DIV["Divider<br/>feedback edge 早到<br/>$t_\mathrm{fb} = -a \cdot x$"]
+  DIV["Divider：feedback edge 早到<br/>$t_\mathrm{fb} = -a \cdot x$"]
   GMAC["GMAC<br/>$G = (1/N) \cdot \sum q \cdot x$"]
   UPD["$w \leftarrow w + \mu \cdot G$<br/>每 $N$ 個 sample 更新一次"]
   B -- "＋" --> PD
@@ -105,12 +105,12 @@ ${STYLE}
 /* ───────────────────────── §11.0 誤差模型 ───────────────────────── */
 
 /** 誤差預算 e[n] = (a − w)x + b + d(x) + ε_cc + v（F-11.1）；五項都以「＋」進加法點。 */
-export const CHART_ERROR_BUDGET = String.raw`flowchart LR
+export const CHART_ERROR_BUDGET = String.raw`flowchart TB
   X["code $x[n]$<br/>無因次"] --> GAIN["gain 誤差<br/>$(a - w) \cdot x[n]$"]
-  X --> INL["DTC INL<br/>$d(x) = c_2 \cdot x^2 + c_3 \cdot x^3$"]
-  X --> ECC["code-correlated 干擾<br/>$\varepsilon_{cc}[n] = \kappa \cdot x[n]$"]
-  OFF["靜態 offset $b$<br/>與 $x$ 無關的常數"]
-  V["隨機雜訊 $v[n]$<br/>零均值、標準差 $\sigma_v$"]
+  X --> INL["DTC INL $d(x)$<br/>$= c_2 \cdot x^2 + c_3 \cdot x^3$"]
+  X --> ECC["code-correlated<br/>干擾 $\varepsilon_{cc}[n]$<br/>$= \kappa \cdot x[n]$"]
+  OFF["靜態 offset $b$<br/>與 $x$ 無關<br/>的常數"]
+  V["隨機雜訊 $v[n]$<br/>零均值、<br/>標準差 $\sigma_v$"]
   GAIN -- "＋" --> SUM(("＋"))
   OFF -- "＋" --> SUM
   INL -- "＋" --> SUM
@@ -256,21 +256,21 @@ export const CHART_DC_NULL = String.raw`flowchart TB
   subgraph ARCH_A["(A) none：主迴路不碰 comparator 的 DC，$\varphi = 0$"]
     direction LR
     A0["$e_\mathrm{det} + v$"] --> A1["comparator<br/>$q = \operatorname{sign}(e_\mathrm{det} + v)$"]
-    A1 --> A2["GMAC 的固定點<br/>$w^* - a = (b \cdot E[x] + E[x \cdot d] + E[x \cdot \varepsilon_{cc}]) / E[x^2]$"]
+    A1 --> A2["GMAC 的固定點<br/>$w^* - a =$<br/>$(b \cdot E[x] + E[x \cdot d] + E[x \cdot \varepsilon_{cc}]) / E[x^2]$"]
   end
   subgraph ARCH_B["(B) shared BBPD：積分路徑強制 $E[q] = 0$"]
     direction LR
     B0["$e_\mathrm{det} + v$"] -- "＋" --> B1(("＋"))
     B1 --> B2["BBPD 就是 comparator<br/>$q = \operatorname{sign}(e_\mathrm{det} + \varphi + v)$"]
-    B2 --> B3["GMAC 的固定點<br/>$w^* - a \approx \operatorname{Cov}(x, d + \varepsilon_{cc}) / \operatorname{Var}(x)$<br/>offset $b$ 消失"]
+    B2 --> B3["GMAC 的固定點<br/>$w^* - a \approx$<br/>$\operatorname{Cov}(x, d + \varepsilon_{cc}) / \operatorname{Var}(x)$<br/>offset $b$ 消失"]
     B2 -- "$q$" --> B4["主迴路積分路徑<br/>$\varphi \leftarrow \varphi - k_\varphi \cdot q$"]
     B4 -- "＋ $\varphi$" --> B1
   end
   subgraph ARCH_C["(C) linear PD + 獨立 comparator：積分路徑強制 $E[e_\mathrm{PD}] = 0$"]
     direction LR
     C0["$e_\mathrm{det} - b$"] -- "＋" --> C1(("＋"))
-    C1 -- "$e_\mathrm{PD}$" --> C2["獨立 comparator，自帶 offset $b$<br/>$q = \operatorname{sign}(e_\mathrm{PD} + b + v)$"]
-    C2 --> C3["GMAC 的固定點<br/>$w^* - a \approx (b \cdot E[x] + \operatorname{Cov}(x, d + \varepsilon_{cc})) / \operatorname{Var}(x)$<br/>offset 項留下，分母變小"]
+    C1 -- "$e_\mathrm{PD}$" --> C2["獨立 comparator<br/>自帶 offset $b$<br/>$q = \operatorname{sign}(e_\mathrm{PD} + b + v)$"]
+    C2 --> C3["GMAC 的固定點<br/>$w^* - a \approx$<br/>$(b \cdot E[x] + \operatorname{Cov}(x, d + \varepsilon_{cc})) / \operatorname{Var}(x)$<br/>offset 項留下，分母變小"]
     C1 -- "$e_\mathrm{PD}$" --> C4["主迴路積分路徑<br/>$\varphi \leftarrow \varphi - k_\varphi \cdot e_\mathrm{PD}$"]
     C4 -- "＋ $\varphi$" --> C1
   end
@@ -450,19 +450,19 @@ ${STYLE}
  * max|e_det|/σ_v ≤ 0.3 且 |γ_lin| ≤ 0.05 才當作固定點；否則只是線性外推。這一步檢查的是固定點，和上面檢查 C 是兩件事。
  */
 export const CHART_NEAR_INTEGER_CHECK = String.raw`flowchart TB
-  FRAC["FCW 的小數部分 $\mathrm{frac}$<br/>16-bit DSM：$K = \mathrm{frac} \cdot 2^{16}$"] --> DSM["first-order DSM 的 residue $x[n]$<br/>週期 $P = 2^{16} / \gcd(K, 2^{16})$"]
-  DSM --> NORM["標準化<br/>$E[x] = 0$，$E[x^2] = 1$"]
-  NORM --> T1["時域：$x[n]$ 通過 $H_\mathrm{PD}(z)$<br/>$u[n] = (h * x)[n]$"]
-  T1 --> T2["略過暫態，取整數個週期<br/>$C = \text{平均}(x[n] \cdot u[n])$"]
-  NORM --> F1["頻域：取一個週期做 DFT<br/>得到各條諧波 $X_k$"]
-  F1 --> F2["$C = \sum_k |X_k|^2 \cdot \mathrm{Re}\,H_\mathrm{PD}(e^{j\Omega_k})$<br/>$\Omega_k = 2\pi k / P$"]
-  T2 --> CHK{{"兩個 $C$ 的相對差<br/>小於 $10^{-6}$ ？"}}
+  FRAC["FCW 的小數部分 $\mathrm{frac}$：16-bit DSM，$K = \mathrm{frac} \cdot 2^{16}$"] --> DSM["first-order DSM 的 residue $x[n]$，週期 $P = 2^{16} / \gcd(K, 2^{16})$"]
+  DSM --> NORM["標準化：$E[x] = 0$，$E[x^2] = 1$"]
+  NORM --> T1["時域：$x[n]$ 通過 $H_\mathrm{PD}(z)$，$u[n] = (h * x)[n]$"]
+  T1 --> T2["略過暫態，取整數個週期：$C = \text{平均}(x[n] \cdot u[n])$"]
+  NORM --> F1["頻域：取一個週期做 DFT，得到各條諧波 $X_k$"]
+  F1 --> F2["$C = {\textstyle\sum_k} |X_k|^2 \cdot \mathrm{Re}\,H_\mathrm{PD}(e^{j\Omega_k})$，$\Omega_k = 2\pi k / P$"]
+  T2 --> CHK{{"兩個 $C$ 的相對差小於 $10^{-6}$ ？"}}
   F2 --> CHK
-  CHK -- "是" --> OUT["採用 $C(\mathrm{frac})$<br/>線性候選：$w^* - a = B / C$"]
-  CHK -- "否" --> BAD["標示 mismatch<br/>多半是暫態還沒衰減完"]
-  OUT --> LIN{{"代回完整的 $\operatorname{erf}$ 平均<br/>$\max|e_\mathrm{det}| / \sigma_v \le 0.3$ 且 $|\gamma_\mathrm{lin}| \le 0.05$？"}}
-  LIN -- "是" --> FPOK["$a + B / C$ 可當作固定點<br/>線性化成立"]
-  LIN -- "否" --> FPEX["只是線性外推<br/>不能當作固定點"]
+  CHK -- "是" --> OUT["採用 $C(\mathrm{frac})$，線性候選：$w^* - a = B / C$"]
+  CHK -- "否" --> BAD["標示 mismatch：多半是暫態還沒衰減完"]
+  OUT --> LIN{{"代回完整的 $\operatorname{erf}$ 平均：$\max|e_\mathrm{det}| / \sigma_v \le 0.3$ 且 $|\gamma_\mathrm{lin}| \le 0.05$？"}}
+  LIN -- "是" --> FPOK["$a + B / C$ 可當作固定點，線性化成立"]
+  LIN -- "否" --> FPEX["只是線性外推，不能當作固定點"]
 ${STYLE}
   class T1,F2 focus
   class FPOK ok

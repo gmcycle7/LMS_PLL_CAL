@@ -156,7 +156,8 @@ export const CHART_DECISION = String.raw`flowchart TB
 
 /** §3.2：同一個機率的兩種算法——精確 Binomial 加總 vs CLT（偶數 N 要連續性修正）。 */
 export const CHART_EXACT_VS_CLT = String.raw`flowchart TB
-  subgraph EX["精確：Binomial 逐項加總（F-05.6）"]
+%%{init: {"flowchart": {"subGraphTitleMargin": {"top": 2, "bottom": 10}}}}%%
+  subgraph EX["精確：逐項加總（F-05.6）"]
     direction LR
     E1["$p$、$N$"] --> E2["$K \sim \mathrm{Bin}(N, p)$"]
     E2 --> E3["把 $K > N/2$ 的機率逐項相加<br/>得到 $P(S_N > 0)$"]
@@ -195,6 +196,7 @@ export const CHART_TIE_RULES = String.raw`flowchart TB
 
 /** §3.4（Engineer）：只取 S_N 正負號的 block 迴路——tie rule 進入迴路的位置。 */
 export const CHART_SIGN_BLOCK_LOOP = String.raw`flowchart TB
+%%{init: {"flowchart": {"nodeSpacing": 30, "rankSpacing": 24, "padding": 9}}}%%
   A["理想係數 $a$"] -- "$+ a$" --> S1(("＋"))
   S1 -- "$+ (s = a - w_k)$" --> S2(("＋"))
   VN(["雜訊 $v[n]$"]) -- "$+ v[n]$" --> S2
@@ -273,6 +275,7 @@ export const CHART_ANALOG_VS_1BIT = String.raw`flowchart LR
 
 /** §5：小訊號等效模型——hard limiter 換成增益 K_q 加上零均值雜訊 η。 */
 export const CHART_SMALL_SIGNAL = String.raw`flowchart TB
+%%{init: {"flowchart": {"subGraphTitleMargin": {"top": 2, "bottom": 10}}}}%%
   subgraph NL["真實的 comparator<br/>（非線性，逐 sample）"]
     direction LR
     S1["誤差 $s$"] -- "$+ s$" --> AD1(("＋"))
@@ -355,6 +358,7 @@ export const CHART_MC_CHECK = String.raw`flowchart TB
 
 /** §7：逐 sample Sign-LMS 迴路（實際硬體做的事；x ≡ 1）。 */
 export const CHART_SAMPLE_LOOP = String.raw`flowchart LR
+%%{init: {"flowchart": {"nodeSpacing": 30, "rankSpacing": 30}}}%%
   A["真值 $a$"] -- "$+ a$" --> S1(("＋"))
   S1 -- "$+ \delta_n$<br/>$(= a - w_n)$" --> S2(("＋"))
   VN(["雜訊 $v_n$"]) -- "$+ v_n$" --> S2
@@ -384,6 +388,7 @@ export const CHART_DITHER_REGIMES = String.raw`flowchart TB
 
 /** §7：線性化後的迴路——sign 換成 K_q 與量化雜訊 η_n（θ = 0）。 */
 export const CHART_LINEARIZED_LOOP = String.raw`flowchart LR
+%%{init: {"flowchart": {"nodeSpacing": 30, "rankSpacing": 30}}}%%
   A["真值 $a$"] -- "$+ a$" --> S1(("＋"))
   S1 -- "$\delta_n = a - w_n$" --> KQ["$\times K_q$<br/>（取代 sign）"]
   KQ -- "$+ K_q \cdot \delta_n$" --> S2(("＋"))
@@ -440,6 +445,7 @@ export const CHART_METHOD_CHOICE = String.raw`flowchart TB
  *   （截圖確認過；jitter 要在 DTC 之前宣告，不然 w_k 那條線會穿過 jitter → PD）。改動時請重新看一次排版。
  */
 export const CHART_HW_MAP = String.raw`flowchart TB
+%%{init: {"flowchart": {"nodeSpacing": 28, "rankSpacing": 14, "padding": 8}}}%%
   X(["regressor $x[n]$<br/>本章固定 $x \equiv 1$"])
   XG(["regressor $x[n]$<br/>（同一個訊號）"])
   REF["Reference clock"]
@@ -447,7 +453,7 @@ export const CHART_HW_MAP = String.raw`flowchart TB
   DTC["reference 端 DTC<br/>$\tau_{\mathrm{DTC}} = T_0 - w_k \cdot x[n]$"]
   PD["Phase detector（PD）<br/>$e[n] = t_{\mathrm{ref}}' - t_{\mathrm{fb}} = s + v[n]$<br/>$s = (a - w_k) \cdot x[n]$"]
   EO(["PD 輸出 $e[n]$"])
-  BB["1-bit comparator（BBPD）<br/>取 $e[n]$ 的正負號<br/>offset $\theta$"]
+  BB["1-bit comparator（BBPD）<br/>取 $e[n]$ 的正負號，offset $\theta$"]
   LF["Loop filter → VCO / DCO<br/>（主 PLL 迴路）"]
   DIV["Divider / PMUX<br/>（回授路徑）"]
   MAP["映射 $q = 2b - 1$"]
@@ -455,15 +461,15 @@ export const CHART_HW_MAP = String.raw`flowchart TB
   SCL["$\div N$、$\times \mu$<br/>$G_k = S_N / N$"]
   ACC["Gain accumulator<br/>$w_{k+1} = w_k + \mu \cdot G_k$"]
   JIT -- "$+ v[n]$" --> PD
-  X -. "code $x[n]$，乘 $w_k$ 後<br/>控制 DTC" .-> DTC
+  X -. "code $x[n]$，乘 $w_k$ 後控制 DTC" .-> DTC
   XG -. "乘在 $q[n]$ 上" .-> GM
   REF --> DTC
-  DTC -- "$- w_k \cdot x[n]$<br/>（DTC 補償量：reference 少延遲）" --> PD
+  DTC -- "$- w_k \cdot x[n]$（DTC 補償量：reference 少延遲）" --> PD
   PD --> EO
-  EO -. "分接同一個 $e[n]$<br/>給 LMS 校正迴路" .-> BB
+  EO -. "分接同一個 $e[n]$ 給 LMS 校正迴路" .-> BB
   EO -- "送進 loop filter" --> LF
   LF -- "VCO 輸出" --> DIV
-  DIV -- "$+ a \cdot x[n]$<br/>（feedback edge 早到）" --> PD
+  DIV -- "$+ a \cdot x[n]$（feedback edge 早到）" --> PD
   BB -- "位元 $b[n] \in \{0, 1\}$" --> MAP
   MAP -- "$q[n] = \pm 1$，每個 sample $n$" --> GM
   GM -- "每個 block $k$" --> SCL
@@ -474,6 +480,7 @@ export const CHART_HW_MAP = String.raw`flowchart TB
 
 /** §9：線性化的 block 校正迴路——K_q 在迴路裡的位置（block 速率 k；累加器寫成 1/(z−1)）。 */
 export const CHART_BLOCK_LOOP = String.raw`flowchart LR
+%%{init: {"flowchart": {"nodeSpacing": 28, "rankSpacing": 22}}}%%
   A["理想係數 $a$"] -- "$+ a$" --> S1(("＋"))
   S1 -- "$\delta_k = a - w_k$" --> KQ["Comparator +<br/>平均 $N$ 次<br/>等效增益 $\times K_q$"]
   KQ -- "$+ K_q \cdot \delta_k$" --> S2(("＋"))

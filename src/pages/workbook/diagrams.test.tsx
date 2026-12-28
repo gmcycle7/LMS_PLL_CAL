@@ -171,7 +171,7 @@ describe('手算練習簿的 Mermaid 圖（真正的 mermaid parser）', () => {
     expect((await flow(CHART_HOWTO)).vertices.filter((v) => v.type === 'circle')).toHaveLength(0)
   }, 60000)
 
-  it('練習流程：圖上的按鈕名稱就是 HandCalc 的按鈕；菱形的判定（相對 1%、絕對 10⁻⁹）就是 checkAnswer；答對換一題、答錯看詳解再改正重填', async () => {
+  it('練習流程：圖上的按鈕名稱就是 HandCalc 的按鈕；六角形的判定（相對 1%、絕對 10⁻⁹）就是 checkAnswer；答對換一題、答錯看詳解再改正重填', async () => {
     const g = await flow(CHART_HOWTO)
     expect(g.vertices.map((v) => v.id).sort()).toEqual(['CHK', 'FILL', 'FIND', 'HAND', 'OK', 'PICK', 'REV', 'SUB'])
     // 主線 ① → ② → ③ → ④ → 判定
@@ -196,13 +196,16 @@ describe('手算練習簿的 Mermaid 圖（真正的 mermaid parser）', () => {
     expect(nodeText(g, 'CHK')).toContain(String.raw`絕對誤差 $\le 10^{-9}$`)
     expect(CHART_HOWTO).toContain('class CHK focus')
 
-    // 菱形：照著圖走一次（以 HC-00.1 的詳解為準），結果和 checkAnswer 一致，邊界也一致
+    // 判定節點是六角形（菱形會讓圖高過 900 px）
+    expect(g.vertices.find((v) => v.id === 'CHK')?.type).toBe('hexagon')
+
+    // 判定：照著圖走一次（以 HC-00.1 的詳解為準），結果和 checkAnswer 一致，邊界也一致
     const demo = handcalcById('HC-00.1')!
     const sol = demo.solve(defaultValues(demo))
     expect(sol.results).toHaveLength(2)
     const decide = (user: number, r: { value: number; tolerance?: { abs?: number; rel?: number } }) => {
       const abs = Math.abs(user - r.value)
-      const inside = abs <= 1e-9 || (r.value !== 0 && abs / Math.abs(r.value) <= 0.01) // 圖上的菱形
+      const inside = abs <= 1e-9 || (r.value !== 0 && abs / Math.abs(r.value) <= 0.01) // 圖上的六角形
       return g.edges.find((e) => e.start === 'CHK' && (inside ? e.text === '是' : /^否/.test(e.text ?? '')))!.end // 是 → 正確；否 → 詳解
     }
     for (const r of sol.results) {
@@ -326,7 +329,7 @@ describe('手算練習簿的 Mermaid 圖（真正的 mermaid parser）', () => {
         expect(unicodeMathIn(textPieces(label).join(' ').replace(CODE_NAMES, '')), `${c.name}：${label}`).toEqual([])
       }
     }
-    // HC-00.1 的計算順序圖是數學模型圖；練習流程圖只有一個菱形有公式（誤差門檻）；題庫結構圖是文字流程圖
+    // HC-00.1 的計算順序圖是數學模型圖；練習流程圖只有一個判定節點有公式（誤差門檻）；題庫結構圖是文字流程圖
     expect(mathLabelCount(CHART_DEMO_ORDER)).toBeGreaterThanOrEqual(10)
     expect(mathLabelCount(CHART_HOWTO)).toBe(1)
     expect(mathLabelCount(CHART_BANK)).toBe(0)

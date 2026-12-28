@@ -17,17 +17,15 @@ import type { SystemBlock } from '@/components'
  *   畫出「Unsupported markdown: list」；延遲是 z⁻¹（寫成 `$z^{-1}$`；本章的延遲都是「一個 block」）。
  * - 單張不超過 14 個節點；鏈比較長的圖用 TB（直向），手機上才不會被縮得太小。
  * - 版面寬度（docs/teaching-style.md §8）：桌機 1280px 上自然寬度要在約 1260px 以內（`node scripts/diagram-audit.mjs --routes /ch/09` 的「超出」為 0）。
- *   長橫鏈（圖 9.6、9.8、9.10、9.13、9.15、9.16）都改成 TB；圖上的每個節點、連線、正負號、數字與 `classDef` 標色和改版前相同。
- *   狀態圖 9.10 的轉移標籤很長，LR 時寬 1361px（兩個自環的標籤被擠出外框），TB 下是 612×385。
- *   圖 9.9、9.19 原本被縮到 0.89／0.83 倍：只在最寬的幾個標籤加 `<br/>`（文字不變），現在是 1 倍／0.89 倍。
+ *   長橫鏈（圖 9.7、9.9、9.11、9.14、9.16、9.17）都改成 TB；圖上的每個節點、連線、正負號、數字與 `classDef` 標色和改版前相同。
+ *   狀態圖 9.11 的轉移標籤很長，LR 時寬 1361px（兩個自環的標籤被擠出外框），TB 下是 612×385。
+ *   圖 9.10、9.20 原本被縮到 0.89／0.83 倍：只在最寬的幾個標籤加 `<br/>`（文字不變），現在是 1 倍／0.89 倍。
  * - 版面的三個陷阱（都用實際的 layout 驗過）：
  *   (1) 兩個互相交叉的回授迴圈會被 dagre 排成一條很長的鏈，所以耦合圖只畫「一個 block」（展開成 k → k+1，沒有迴圈）；
  *   (2) 兩個沒有連線的 subgraph 會被排成左右並列，上下並排要加一條看不見的連線（LIN ~~~ SGN）；
- *   (3) 圖 9.4 的 regressor U 若沒有限制，會排在第一個加法點旁邊，U → 內積 的線橫跨回授線；
- *       把 SD → DOT 那條線拉長一格（連線寫成 `--->`，minlen = 2），U 就被壓低一列、排在 δ 那條線的旁邊
- *       （U → 內積 變成短短一條，U → 相關器 也不再跨過回授線）。
- *       若把 U 提前宣告來改變順序，dagre 會把整個迴圈翻面（真值跑到最下面），所以不要那樣做。
- *   圖 9.12 的「是／否」分支先宣告「否」，這樣「合格」排在右邊、回授的虛線不會橫過「否」的那一條。
+ *   (3) 圖 9.4 的 regressor U 要排在 δ 那條線的旁邊、內積的上一列：把 D → DOT 那條線拉長一格（連線寫成 `--->`，minlen = 2），
+ *       U → 內積 就只是短短一條，U → 相關器 也不會和其他線相交。
+ *   圖 9.13 的「是／否」分支先宣告「否」，這樣「合格」排在右邊、回授的虛線不會橫過「否」的那一條。
  */
 
 /** 章首系統地圖要標成藍色的方塊：regressor x[n]、code alignment（filtered-x）、GMAC、gain accumulator w_k */
@@ -91,13 +89,9 @@ export const CHART_ERROR_MODEL = String.raw`flowchart LR
   E --> CMP["comparator $\to$ GMAC<br/>$M$ 個參數共用這一個 $e[n]$"]${CLASSES}
   class E focus`
 
-/**
- * 圖 9.4（演算法迴圈，F-09.2／F-09.3）：多參數 block LMS。
- * sample rate（n）：e[n] → t[n] → t[n]·u[n] → 累加；block rate（k）：G_k → × μ → w_(k+1) = w_k + μG_k → δ_k = a − w_k。
- */
-export const CHART_BLOCK_LOOP = String.raw`flowchart TB
-  A(["真值 $\mathbf a$（未知）"]) -- "＋" --> SD(("＋"))
-  SD -- "$\boldsymbol\delta_k = \mathbf a - \mathbf w_k$" ---> DOT["內積 $\mathbf u[n]^T \boldsymbol\delta_k$"]
+/** 圖 9.4（sample 路徑）：δ_k 與 u[n] 做內積、加雜訊成為 PD 輸出 e[n]，經偵測器與 u[n] 相關，GMAC 把 N 個 sample 平均成一筆 G_k（原本和 block 迴圈畫在同一張，自然高度 1203 px，拆成兩張）。 */
+export const CHART_SAMPLE_PATH = String.raw`flowchart TB
+  D(["$\boldsymbol\delta_k$（這個 block 內固定）"]) -- "$\boldsymbol\delta_k = \mathbf a - \mathbf w_k$" ---> DOT["內積 $\mathbf u[n]^T \boldsymbol\delta_k$"]
   U(["$\mathbf u[n]$：$M$ 個 regressor"]) --> DOT
   DOT -- "＋" --> SE(("＋"))
   V(["雜訊 $v[n]$"]) -- "＋" --> SE
@@ -105,6 +99,16 @@ export const CHART_BLOCK_LOOP = String.raw`flowchart TB
   DET --> COR["相關：$t[n] \times \mathbf u[n]$<br/>$M$ 個參數各一個乘法器"]
   U --> COR
   COR --> AVG["GMAC：$\mathbf G_k = (1/N) \sum t[n] \cdot \mathbf u[n]$<br/>$N$ 個 sample 平均成一筆"]
+  AVG -- "$\mathbf G_k$（每個 block 一筆）" --> GO(["$\mathbf G_k$：交給累加器"])${CLASSES}
+  class AVG focus`
+
+/**
+ * 圖 9.5（演算法迴圈，F-09.2／F-09.3）：多參數 block LMS 的 block rate（k）迴圈：G_k → × μ → w_(k+1) = w_k + μG_k → δ_k = a − w_k。
+ * sample rate（n）的那一段（e[n] → t[n] → t[n]·u[n] → 累加）在上一張 CHART_SAMPLE_PATH，這裡縮成一個 GMAC 方塊。
+ */
+export const CHART_BLOCK_LOOP = String.raw`flowchart TB
+  A(["真值 $\mathbf a$（未知）"]) -- "＋" --> SD(("＋"))
+  SD -- "$\boldsymbol\delta_k = \mathbf a - \mathbf w_k$" --> AVG["GMAC（sample 路徑見上一張圖）<br/>$\mathbf G_k = (1/N) \sum t[n] \cdot \mathbf u[n]$"]
   AVG -- "$\mathbf G_k$（每個 block 一筆）" --> MU["$\times \mu$"]
   MU -- "＋" --> ACC(("＋"))
   ACC -- "$\mathbf w_{k+1}$" --> Z["$z^{-1}$<br/>延遲一個 block"]
@@ -113,7 +117,7 @@ export const CHART_BLOCK_LOOP = String.raw`flowchart TB
   class AVG focus`
 
 /**
- * 圖 9.5（演算法迴圈）：兩個參數的平均遞迴 E[δ] ← (I − gR)E[δ]，R = [[1, ρ], [ρ, 1]]。
+ * 圖 9.6（演算法迴圈）：兩個參數的平均遞迴 E[δ] ← (I − gR)E[δ]，R = [[1, ρ], [ρ, 1]]。
  * 紅色的兩條交叉線（係數 ρ）就是 R 的非對角元素：GMAC₁ 會讀到 ρ·δ₂，GMAC₂ 會讀到 ρ·δ₁。
  * 只畫一個 block（第 k 個 → 第 k+1 個）：輸出經 z⁻¹（一個 block）成為下一輪的輸入，圖上不畫成迴圈（版面陷阱 1）。
  * linkStyle 的編號依邊出現的順序：0 = δ₁→S1、1 = δ₂→S1（交叉）、2 = δ₁→S2（交叉）、3 = δ₂→S2。
@@ -136,7 +140,7 @@ export const CHART_COUPLED_MEAN = String.raw`flowchart LR
   linkStyle 1,2 stroke:#d92d20,stroke-width:3px`
 
 /**
- * 圖 9.6（數學模型，F-09.4）：eigen-mode 分解。旋轉 Qᵀ → 兩條互不相干的一階迴路（pole p_i = 1 − gλ_i）→ 轉回 Q。
+ * 圖 9.7（數學模型，F-09.4）：eigen-mode 分解。旋轉 Qᵀ → 兩條互不相干的一階迴路（pole p_i = 1 − gλ_i）→ 轉回 Q。
  */
 export const CHART_EIGEN_MODES = String.raw`flowchart TB
   D["$E[\boldsymbol\delta_k]$<br/>原座標 $(\delta_1, \delta_2)$"] --> QT["旋轉：$\mathbf c_k = \mathbf Q^T \cdot E[\boldsymbol\delta_k]$<br/>投影到兩個 eigenvector"]
@@ -149,7 +153,7 @@ export const CHART_EIGEN_MODES = String.raw`flowchart TB
   class P2 warn`
 
 /**
- * 圖 9.7（手算流程，F-09.5／F-09.6）：ρ = 0.99、g = 0.5 的例子（T10／T11）：λ → pole → 穩定嗎 → k₉₅ = 598。
+ * 圖 9.8（手算流程，F-09.5／F-09.6）：ρ = 0.99、g = 0.5 的例子（T10／T11）：λ → pole → 穩定嗎 → k₉₅ = 598。
  */
 export const CHART_K95_FLOW = String.raw`flowchart TB
   IN(["輸入：$\rho = 0.99$、$g = \mu K_q = 0.5$"]) --> LAM["① $\lambda = 1 \pm \rho$<br/>$\lambda_{\max} = 1.99$、$\lambda_{\min} = 0.01$"]
@@ -164,7 +168,7 @@ export const CHART_K95_FLOW = String.raw`flowchart TB
   class BAD warn`
 
 /**
- * 圖 9.8（比較，F-09.7）：同一個 g 要同時服務快、慢兩個模式——快模式限制 g 的上限，慢模式決定速度。
+ * 圖 9.9（比較，F-09.7）：同一個 g 要同時服務快、慢兩個模式——快模式限制 g 的上限，慢模式決定速度。
  */
 export const CHART_SCALAR_GAIN = String.raw`flowchart TB
   G(["同一個 $g$<br/>所有模式共用"]) --> F["快模式每個 block 的倍數 $|1 - g \cdot \lambda_{\max}|$<br/>$g$ 到 $2 / \lambda_{\max}$ 就不再小於 1"]
@@ -176,7 +180,7 @@ export const CHART_SCALAR_GAIN = String.raw`flowchart TB
   class OPT focus`
 
 /**
- * 圖 9.9（比較，F-09.8，勘誤 E23）：同一個隨機更新，問「平均」與問「均方」得到不同的答案。
+ * 圖 9.10（比較，F-09.8，勘誤 E23）：同一個隨機更新，問「平均」與問「均方」得到不同的答案。
  */
 export const CHART_MEAN_VS_MS = String.raw`flowchart LR
   UPD["同一個隨機更新<br/>（linear、無雜訊）<br/>$\boldsymbol\delta_{k+1} = (\mathbf I - g \cdot \hat{\mathbf R}_k) \cdot \boldsymbol\delta_k$"] --> M["問法 1：平均 $E[\boldsymbol\delta]$<br/>只用到 $E[\hat{\mathbf R}_k] = \mathbf R$"]
@@ -188,7 +192,7 @@ export const CHART_MEAN_VS_MS = String.raw`flowchart LR
   class MSR warn`
 
 /**
- * 圖 9.10（狀態圖，F-09.8 的 ±1 code，勘誤 E23）：ρ = 0.99、g = 0.5、N = 1 的 sparse-flip code，
+ * 圖 9.11（狀態圖，F-09.8 的 ±1 code，勘誤 E23）：ρ = 0.99、g = 0.5、N = 1 的 sparse-flip code，
  * 差模座標 c₂ 的「個別軌跡」。u = (u₁, s·u₁)、u₁ = ±1 時 I − 0.5·uuᵀ 是投影：s = +1 消掉共模、完全不動差模；
  * s = −1 消掉差模。所以 c₂ 先停在初值（機率 (1+ρ)/2 = 0.995 每個 sample），第一個 flip（機率 (1−ρ)/2 = 0.005）之後精確為 0。
  * E[c₂,k] = 0.995^k·c₂,₀ 是 ensemble 平均，沒有任何一條軌跡長得像它。
@@ -205,7 +209,7 @@ export const CHART_PM1_STAIRCASE = String.raw`stateDiagram-v2
   ZERO --> ZERO : 之後每個 sample 都維持 0`
 
 /**
- * 圖 9.11（比較，F-09.8 vs. F-09.18）：linear 的增量會被「目前的誤差」放大（四階動差項）；
+ * 圖 9.12（比較，F-09.8 vs. F-09.18）：linear 的增量會被「目前的誤差」放大（四階動差項）；
  * 1-bit 的 q² = 1，增量有界，均方只多一個與 P 無關的常數注入 (μ²/N)·R。
  */
 export const CHART_LINEAR_VS_SIGN = String.raw`flowchart TB
@@ -222,17 +226,17 @@ export const CHART_LINEAR_VS_SIGN = String.raw`flowchart TB
   class S3 ok`
 
 /**
- * 圖 9.12（路徑／流程，F-09.9／F-09.10）：PE 的滑動窗口檢查。
+ * 圖 9.13（路徑／流程，F-09.9／F-09.10）：PE 的滑動窗口檢查。
  * u[n] → 外積 → 窗口相加 S_k → ÷N₀ 得 R_k → eigenvalues → α、β 的不等式；每一個起點 k 都要合格。
  * 注意 λ(S_k) = N₀·λ(R_k)，所以判斷式寫成 N₀·λ_min(R_k) ≥ α。
  */
 export const CHART_PE_WINDOW = String.raw`flowchart TB
-  U(["$\mathbf u[n]$：每個 sample 一筆"]) --> OP["外積 $\mathbf u[n] \cdot \mathbf u[n]^T$<br/>$M \times M$ 的表"]
-  OP --> WIN["滑動窗口相加（$N_0$ 筆）<br/>$\mathbf S_k = \sum \mathbf u[n] \cdot \mathbf u[n]^T$，$n = k \dots k + N_0 - 1$"]
-  WIN --> NORM["$\div N_0$<br/>$\mathbf R_k = \mathbf S_k / N_0$"]
-  NORM --> EIG["eigenvalues<br/>$\lambda_{\max}(\mathbf R_k)$、$\lambda_{\min}(\mathbf R_k)$"]
+  U(["$\mathbf u[n]$：每個 sample 一筆"]) --> OP["外積 $\mathbf u[n] \cdot \mathbf u[n]^T$（$M \times M$ 的表）"]
+  OP --> WIN["滑動窗口相加（$N_0$ 筆）：$\mathbf S_k = \sum \mathbf u[n] \cdot \mathbf u[n]^T$，$n = k \dots k + N_0 - 1$"]
+  WIN --> NORM["$\div N_0$：$\mathbf R_k = \mathbf S_k / N_0$"]
+  NORM --> EIG["eigenvalues：$\lambda_{\max}(\mathbf R_k)$、$\lambda_{\min}(\mathbf R_k)$"]
   EIG --> KAP["$\kappa(\mathbf R_k) = \lambda_{\max} / \lambda_{\min}$<br/>$\sigma_i(\mathbf U_k) = \sqrt{N_0 \cdot \lambda_i(\mathbf R_k)}$"]
-  EIG --> CHK{"$N_0 \cdot \lambda_{\min}(\mathbf R_k) \ge \alpha$ 且<br/>$N_0 \cdot \lambda_{\max}(\mathbf R_k) \le \beta$ ？"}
+  EIG --> CHK{{"$N_0 \cdot \lambda_{\min}(\mathbf R_k) \ge \alpha$ 且 $N_0 \cdot \lambda_{\max}(\mathbf R_k) \le \beta$ ？"}}
   CHK -- "否" --> BAD["退化窗口：某個方向<br/>在這 $N_0$ 筆裡沒有能量"]
   CHK -- "是" --> NEXT["這個窗口合格<br/>$k \to k + 1$，檢查下一個"]
   NEXT -. "每一個 $k$ 都要合格" .-> WIN${CLASSES}
@@ -240,7 +244,7 @@ export const CHART_PE_WINDOW = String.raw`flowchart TB
   class BAD warn`
 
 /**
- * 圖 9.13（數學模型，F-09.17）：一個 block = 一個 PE 窗口時，每個窗口至少把 ‖δ‖ 縮小同一個比例。
+ * 圖 9.14（數學模型，F-09.17）：一個 block = 一個 PE 窗口時，每個窗口至少把 ‖δ‖ 縮小同一個比例。
  */
 export const CHART_PE_CONTRACTION = String.raw`flowchart TB
   D0["$\|\boldsymbol\delta_0\|$"] -- "窗口 0：$\times$ 至多 $1 - \mu \cdot \lambda_{\min}(\mathbf R_0)$" --> D1["$\|\boldsymbol\delta_1\|$"]
@@ -251,15 +255,15 @@ export const CHART_PE_CONTRACTION = String.raw`flowchart TB
   class DK ok`
 
 /**
- * 圖 9.14（數學模型，F-09.11）：±1 sparse-flip code 的窗口為什麼會退化。u = (u₁, s·u₁)、u₁ = ±1 時每一筆 u·uᵀ = [[1, s], [s, 1]]，
+ * 圖 9.15（數學模型，F-09.11）：±1 sparse-flip code 的窗口為什麼會退化。u = (u₁, s·u₁)、u₁ = ±1 時每一筆 u·uᵀ = [[1, s], [s, 1]]，
  * 窗口內 s = +1 有 N₊ 個、s = −1 有 N₋ 個（N₊ + N₋ = N₀）⇒ S_k = [[N₀, N₊ − N₋], [N₊ − N₋, N₀]]，eigenvalues N₀ ± |N₊ − N₋|，
  * λ_min(S_k) = N₀ − |N₊ − N₋| = 2·min(N₊, N₋)。只有 N₊ = 0 或 N₋ = 0（s 全同號）才是 0，機率 ((1+ρ)/2)^N₀ + ((1−ρ)/2)^N₀。
  */
 export const CHART_PM1_DEGENERATE = String.raw`flowchart TB
-  CODE(["$\pm 1$ sparse-flip code<br/>$u_1[n] = \pm 1$，$u_2[n] = s[n] \cdot u_1[n]$<br/>$P(s = +1) = (1 + \rho)/2$，各 sample 獨立"])
-  CODE --> WIN["取一個長度 $N_0$ 的窗口<br/>$s = +1$ 有 $N_+$ 個、$s = -1$ 有 $N_-$ 個（$N_+ + N_- = N_0$）"]
-  WIN --> SK["$\mathbf S_k = \begin{bmatrix} N_0 & N_+ - N_- \cr N_+ - N_- & N_0 \end{bmatrix}$<br/>$\lambda(\mathbf S_k) = N_0 \pm |N_+ - N_-|$"]
-  SK --> ALL{"$N_+ = 0$ 或 $N_- = 0$ ？<br/>（窗口內 $s$ 全同號）"}
+  CODE(["$\pm 1$ sparse-flip code：$u_1[n] = \pm 1$，$u_2[n] = s[n] \cdot u_1[n]$<br/>$P(s = +1) = (1 + \rho)/2$，各 sample 獨立"])
+  CODE --> WIN["取一個長度 $N_0$ 的窗口：$s = +1$ 有 $N_+$ 個、$s = -1$ 有 $N_-$ 個（$N_+ + N_- = N_0$）"]
+  WIN --> SK["$\mathbf S_k = \begin{bmatrix} N_0 & N_+ - N_- \cr N_+ - N_- & N_0 \end{bmatrix}$，$\lambda(\mathbf S_k) = N_0 \pm |N_+ - N_-|$"]
+  SK --> ALL{{"$N_+ = 0$ 或 $N_- = 0$ ？（窗口內 $s$ 全同號）"}}
   ALL -- "是" --> BAD["退化窗口：$\lambda_{\min}(\mathbf S_k) = 0$<br/>機率 $((1 + \rho)/2)^{N_0} + ((1 - \rho)/2)^{N_0}$"]
   ALL -- "否" --> GOOD["$\lambda_{\min}(\mathbf S_k) = 2 \cdot \min(N_+, N_-) \ge 2$<br/>兩個方向都有能量"]
   BAD -. "代入 $\rho = 0.99$、$N_0 = 100$" .-> NUM["退化比例 $\approx 0.606$<br/>長期平均卻是 $\lambda_{\min}(\mathbf R) = 1 - \rho = 0.01 \gt 0$"]${CLASSES}
@@ -267,7 +271,7 @@ export const CHART_PM1_DEGENERATE = String.raw`flowchart TB
   class GOOD ok`
 
 /**
- * 圖 9.15（比較，F-09.13）：gauge freedom。同一筆 one-hot 輸入送進兩組參數（b 加 c、每個 a_i 減 c），
+ * 圖 9.16（比較，F-09.13）：gauge freedom。同一筆 one-hot 輸入送進兩組參數（b 加 c、每個 a_i 減 c），
  * 輸出相減是 c·(Σx_i − 1) = 0。
  */
 export const CHART_GAUGE_SHIFT = String.raw`flowchart TB
@@ -290,7 +294,7 @@ export const CHART_GAUGE_SHIFT = String.raw`flowchart TB
   class Z focus`
 
 /**
- * 圖 9.16（路徑／轉移函數，F-09.15，勘誤 E04）：PLL 的 DC null。
+ * 圖 9.17（路徑／轉移函數，F-09.15，勘誤 E04）：PLL 的 DC null。
  * b 的 regressor 是常數 1（純 DC），經 H_PD(1) = 0 之後 → 0；one-hot 的 DC 部分也被濾掉，所以 Σũ_i = ũ_b → 0。
  */
 export const CHART_DC_NULL = String.raw`flowchart TB
@@ -306,7 +310,7 @@ export const CHART_DC_NULL = String.raw`flowchart TB
   class OKN ok`
 
 /**
- * 圖 9.17（路徑／轉移函數，F-09.19）：u-domain 的 block LMS（與 pe.ts 的 runGaugeLms 相同的訊號流）。
+ * 圖 9.18（路徑／轉移函數，F-09.19）：u-domain 的 block LMS（與 pe.ts 的 runGaugeLms 相同的訊號流）。
  * d[n] = x̃ᵀ(θ − w_k) → H_PD → + v → e_PD → GMAC（regressor r 可選 raw x̃ 或 filtered ũ）→ w_(k+1) = w_k + μG_k。
  *
  * 全站架構約定（docs/assumptions.md §2a）：DTC 在 reference 輸入端，補償後留下的殘餘誤差 d[n] 在 PD 的 reference 輸入端注入，
@@ -337,7 +341,7 @@ export const CHART_GAUGE_LMS_PATH = String.raw`flowchart TB
   class G warn`
 
 /**
- * 圖 9.18（比較，F-09.19）：有恢復力（λ > 0：每個 block 乘上 1 − gλ）與沒有恢復力（λ = 0：純積分器）。
+ * 圖 9.19（比較，F-09.19）：有恢復力（λ > 0：每個 block 乘上 1 − gλ）與沒有恢復力（λ = 0：純積分器）。
  * 同樣的雜訊注入，前者有界、後者 random walk（std ∝ √K）。
  */
 export const CHART_RESTORING_FORCE = String.raw`flowchart TB
@@ -362,16 +366,16 @@ export const CHART_RESTORING_FORCE = String.raw`flowchart TB
   class F2,R2 warn`
 
 /**
- * 圖 9.19（決策樹）：「這個參數方向學得到嗎？」——依序檢查結構性 null（gauge）、每個窗口的 PE、κ。
+ * 圖 9.20（決策樹）：「這個參數方向學得到嗎？」——依序檢查結構性 null（gauge）、每個窗口的 PE、κ。
  */
 export const CHART_IDENTIFIABLE_TREE = String.raw`flowchart TD
-  START(["挑一個參數方向 $\mathbf v$<br/>單一參數，或共模、差模這類組合"]) --> Q1{"① PD 端的 regressor<br/>在 $\mathbf v$ 上有投影嗎？<br/>（$\mathbf v^T \mathbf u[n]$ 不恆為 0）"}
+  START(["挑一個參數方向 $\mathbf v$<br/>單一參數，或共模、差模這類組合"]) --> Q1{{"① PD 端的 regressor 在 $\mathbf v$ 上有投影嗎？<br/>（$\mathbf v^T \mathbf u[n]$ 不恆為 0）"}}
   Q1 -- "沒有：$\lambda = 0$" --> NO["不可辨識：pole $= 1$<br/>加大 $\mu$、加長 $N$、<br/>跑更久都沒用"]
   NO --> FIX1["改參數化：固定 $a_0$<br/>或 $\sum a_i = 0$、不更新 $b$；<br/>或另找獨立觀測路徑"]
-  Q1 -- "有" --> Q2{"② 每一個長度 $N_0$ 的窗口<br/>都有能量嗎？<br/>$\lambda_{\min}(\mathbf S_k) \ge \alpha \gt 0$"}
+  Q1 -- "有" --> Q2{{"② 每一個長度 $N_0$ 的窗口都有能量嗎？<br/>$\lambda_{\min}(\mathbf S_k) \ge \alpha \gt 0$"}}
   Q2 -- "有些窗口是 0" --> STEP["只有好窗口才學得到<br/>軌跡：平台 → 突然下降"]
   STEP --> FIX2["改善激發：<br/>code randomization、<br/>dither、training sequence"]
-  Q2 -- "是：PE 成立" --> Q3{"③ $\kappa = \lambda_{\max} / \lambda_{\min}$<br/>很大嗎？"}
+  Q2 -- "是：PE 成立" --> Q3{{"③ $\kappa = \lambda_{\max} / \lambda_{\min}$ 很大嗎？"}}
   Q3 -- "是" --> SLOW["學得到但很慢<br/>$k_{95} \approx \ln 20 / (g \cdot \lambda_{\min})$"]
   SLOW --> FIX3["改善激發，或第 10 章的<br/>preconditioner<br/>（代價是雜訊）"]
   Q3 -- "否" --> FAST["學得到而且快<br/>只要 $0 \lt g \lt 2 / \lambda_{\max}$"]${CLASSES}
@@ -380,18 +384,18 @@ export const CHART_IDENTIFIABLE_TREE = String.raw`flowchart TD
   class FAST ok`
 
 /**
- * 圖 9.20（手算流程，HC-09.8）：綜合手算的計算順序——單位換算 → 穩定 → 速度 → 窗口。
+ * 圖 9.21（手算流程，HC-09.8）：綜合手算的計算順序——單位換算 → 穩定 → 速度 → 窗口。
  */
 export const CHART_SYNTHESIS_FLOW = String.raw`flowchart TD
-  IN(["輸入：$\sigma_v$（fs）、$\mu$（fs）、$\rho$、$N_0$"]) --> KQ["① $K_q = \sqrt{2/\pi} / \sigma_v$<br/>單位 $\mathrm{fs}^{-1}$"]
-  KQ --> G["② $g = \mu \cdot K_q$<br/>無因次"]
+  IN(["輸入：$\sigma_v$（fs）、$\mu$（fs）、$\rho$、$N_0$"]) --> KQ["① $K_q = \sqrt{2/\pi} / \sigma_v$（單位 $\mathrm{fs}^{-1}$）"]
+  KQ --> G["② $g = \mu \cdot K_q$（無因次）"]
   G --> LAM["③ $\lambda_{\max} = 1 + \rho$、$\lambda_{\min} = 1 - \rho$"]
-  LAM --> STAB{"④ 穩定嗎？<br/>$g \cdot \lambda_{\max} \lt 2$"}
-  STAB -- "否" --> DIV["快模式不收斂<br/>$\mu$ 要小於 $2 / (K_q \cdot \lambda_{\max})$"]
+  LAM --> STAB{{"④ 穩定嗎？$g \cdot \lambda_{\max} \lt 2$"}}
+  STAB -- "否" --> DIV["快模式不收斂：$\mu$ 要小於 $2 / (K_q \cdot \lambda_{\max})$"]
   STAB -- "是" --> PS["⑤ 速度：$p_{\mathrm{slow}} = 1 - g \cdot \lambda_{\min}$"]
   PS --> K95["⑥ $k_{95} = \lceil \ln 0.05 \div \ln |p_{\mathrm{slow}}| \rceil$"]
-  K95 --> DEG["⑦ 窗口：$\pm 1$ code 的退化機率<br/>$((1 + \rho)/2)^{N_0} + ((1 - \rho)/2)^{N_0}$"]
-  DEG --> SPR["⑧ Gaussian 的 $\lambda$ 量測散佈<br/>$\approx \sqrt{2 / N_0}$"]${CLASSES}
+  K95 --> DEG["⑦ 窗口：$\pm 1$ code 的退化機率 $((1 + \rho)/2)^{N_0} + ((1 - \rho)/2)^{N_0}$"]
+  DEG --> SPR["⑧ Gaussian 的 $\lambda$ 量測散佈 $\approx \sqrt{2 / N_0}$"]${CLASSES}
   class STAB focus
   class DIV warn`
 
@@ -425,7 +429,8 @@ export const CH09_DIAGRAMS: Ch09Diagram[] = [
   { id: 'two-knob', chart: CHART_TWO_KNOB, kind: '數學模型', section: 'ch09-intro', before: 'handcalc-HC-09.1', alt: '兩個輸入同時送進未知的真實系統與兩個旋鈕，兩者的輸出相減成為唯一看得到的誤差 e' },
   { id: 'matrix-machine', chart: CHART_MATRIX_MACHINE, kind: '數學模型', section: 'ch09-prereq', before: 'ch09-mean', alt: '三個向量分別乘上相關矩陣 R：共模與差模方向不變只被縮放，第三個向量方向改變' },
   { id: 'error-model', chart: CHART_ERROR_MODEL, kind: '數學模型', section: 'ch09-mean', formulaId: 'F-09.1', before: 'formula-F-09.1', alt: 'M 個 regressor 各自乘上自己的參數誤差後相加，再加上雜訊，成為單一的誤差 e[n]，也就是 PD 的輸出' },
-  { id: 'block-loop', chart: CHART_BLOCK_LOOP, kind: '演算法迴圈', section: 'ch09-mean', formulaId: 'F-09.3', before: 'formula-F-09.2', alt: '多參數 block LMS 迴圈：PD 輸出的誤差經偵測器、與 regressor 相關、GMAC 平均、乘上 mu、累加器延遲一個 block 後回授' },
+  { id: 'sample-path', chart: CHART_SAMPLE_PATH, kind: '演算法迴圈', section: 'ch09-mean', formulaId: 'F-09.2', before: 'formula-F-09.2', alt: 'sample rate 的路徑：參數誤差與 regressor 做內積、加上雜訊成為 PD 輸出的誤差，經偵測器、與 regressor 相關，GMAC 把一個 block 的 N 個 sample 平均成一筆 G' },
+  { id: 'block-loop', chart: CHART_BLOCK_LOOP, kind: '演算法迴圈', section: 'ch09-mean', formulaId: 'F-09.3', before: 'formula-F-09.2', alt: '多參數 block LMS 迴圈：真值減去係數得到誤差，GMAC 每個 block 給出一筆平均 G，乘上 mu、累加器延遲一個 block 後以負號回授' },
   { id: 'coupled-mean', chart: CHART_COUPLED_MEAN, kind: '演算法迴圈', section: 'ch09-mean', formulaId: 'F-09.3', before: 'formula-F-09.4', alt: '兩個參數的平均遞迴：每個迴路除了自己的誤差，還經由係數 rho 的交叉路徑讀到另一個參數的誤差' },
   { id: 'eigen-modes', chart: CHART_EIGEN_MODES, kind: '數學模型', section: 'ch09-mean', formulaId: 'F-09.4', before: 'formula-F-09.4', alt: '平均誤差先旋轉到 eigenvector 座標，分成快、慢兩條獨立的一階迴路，再旋轉回原座標' },
   { id: 'k95-flow', chart: CHART_K95_FLOW, kind: '手算流程', section: 'ch09-mean', formulaId: 'F-09.6', before: 'formula-F-09.5', alt: '由 rho 與 g 依序算出 eigenvalue、兩個 pole、檢查穩定，最後得到 598 個 block' },

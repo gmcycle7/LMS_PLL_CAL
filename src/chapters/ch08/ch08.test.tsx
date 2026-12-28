@@ -95,8 +95,8 @@ describe('Ch08 smoke test（jsdom）', () => {
       expect(symbols?.querySelectorAll('.c-symbols tbody tr')).toHaveLength(30)
       expect(container.querySelector('.ch08')?.lastElementChild).toBe(symbols)
       expect(text.lastIndexOf('本章符號表（依第一次出現的順序）')).toBeGreaterThan(text.indexOf('應該記住的'))
-      // 方塊圖（teaching-style §8）：章首的系統地圖 + 本章 19 張圖，三種模式都看得到（不放在 ModeGate 裡）
-      expect(container.querySelectorAll('figure.c-mermaid')).toHaveLength(20)
+      // 方塊圖（teaching-style §8）：章首的系統地圖 + 本章 20 張圖，三種模式都看得到（不放在 ModeGate 裡）
+      expect(container.querySelectorAll('figure.c-mermaid')).toHaveLength(21)
       expect(container.querySelector('figure.c-mermaid')?.getAttribute('aria-label') ?? '').toContain('系統方塊圖')
       // 「用晶片上的數字算一次」：μ 上界 250.66 / 125.33 fs（入門課 Lesson 4）由模型算出
       expect(text).toContain('250.66')

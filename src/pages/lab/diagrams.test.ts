@@ -75,8 +75,8 @@ describe('Lab 頁的方塊圖（真正的 mermaid parser）', () => {
     mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'default', suppressErrorRendering: true })
   })
 
-  it('清單：六張圖（九級訊號鏈、兩條路、更新迴路、輸出端的兩個成分、§5b 的 8 相 PMUX + 9 個權重、五個分頁），diagrams.ts 匯出的每張圖都在清單裡', () => {
-    expect(LAB_CHARTS.map((c) => c.name)).toEqual(['PIPELINE_CHART', 'CHART_TWO_PATHS', 'CHART_UPDATE_LOOP', 'CHART_OUTPUT_SPLIT', 'CHART_PMUX9', 'CHART_TAB_MAP'])
+  it('清單：七張圖（九級訊號鏈的訊號路徑與校正迴路、兩條路、更新迴路、輸出端的兩個成分、§5b 的 8 相 PMUX + 9 個權重、五個分頁），diagrams.ts 匯出的每張圖都在清單裡', () => {
+    expect(LAB_CHARTS.map((c) => c.name)).toEqual(['PIPELINE_CHART', 'CHART_CAL_LOOP', 'CHART_TWO_PATHS', 'CHART_UPDATE_LOOP', 'CHART_OUTPUT_SPLIT', 'CHART_PMUX9', 'CHART_TAB_MAP'])
     const exported = Object.entries(D).filter(([, v]) => typeof v === 'string' && /^(flowchart|stateDiagram|sequenceDiagram)/.test(v as string))
     expect(exported.map(([k]) => k).sort()).toEqual(LAB_CHARTS.map((c) => c.name).sort())
     for (const [k, v] of exported) expect(LAB_CHARTS.find((c) => c.name === k)?.chart).toBe(v)
@@ -101,36 +101,43 @@ describe('Lab 頁的方塊圖（真正的 mermaid parser）', () => {
     }
   }, 60_000)
 
-  it('九級訊號鏈：圖上有九級與兩條路徑（H_PD 到 PD 的輸出再到 comparator、T 到輸出），回授由 gain register 回到 reference 端的 DTC', async () => {
-    const { PIPELINE_CHART } = D
-    for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9]) expect(PIPELINE_CHART).toMatch(new RegExp(`"${n} `))
+  it('九級訊號鏈（兩張）：圖上有九級與兩條路徑（H_PD 到 PD 的輸出再到 comparator、T 到輸出），回授由 gain register 回到 reference 端的 DTC', async () => {
+    const { PIPELINE_CHART, CHART_CAL_LOOP } = D
+    // 九級分在兩張圖上，每一級恰好出現一次
+    for (const n of [1, 2, 3, 4, 9]) expect(PIPELINE_CHART).toMatch(new RegExp(`"${n} `))
+    for (const n of [5, 6, 7, 8]) expect(CHART_CAL_LOOP).toMatch(new RegExp(`"${n} `))
+    for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9]) expect((`${PIPELINE_CHART}\n${CHART_CAL_LOOP}`.match(new RegExp(`\\["${n} `, 'g')) ?? []).length, `第 ${n} 級`).toBe(1)
     expect(PIPELINE_CHART).toContain(R`DTC -->|"$e_{\mathrm{DTC}}[n]$"| HPD`)
     expect(PIPELINE_CHART).toContain(R`DTC -->|"$e_{\mathrm{DTC}}[n]$"| TOUT`)
-    expect(PIPELINE_CHART).toContain(R`REG -->|"$w_{\mathrm{app}}$"| DTC`)
     expect(PIPELINE_CHART).toContain(R`$H_{\mathrm{PD}} = \frac{1}{1+L}$`)
     expect(PIPELINE_CHART).toContain(R`$T = \frac{L}{1+L}$`)
     const g = await flow(PIPELINE_CHART)
-    // 一圈：DSM → 正規化 → DTC → H_PD → comparator → GMAC → 更新 → gain register → DTC
-    const loop = ['DSM', 'NORM', 'DTC', 'HPD', 'CMP', 'GMAC', 'UPD', 'REG', 'DTC']
-    for (let i = 0; i + 1 < loop.length; i++) expect(g.edges.some((e) => e.start === loop[i] && e.end === loop[i + 1]), `${loop[i]} → ${loop[i + 1]}`).toBe(true)
+    const loop = await flow(CHART_CAL_LOOP)
+    // 一圈：DSM → 正規化 → DTC → H_PD →（換圖）comparator → GMAC → 更新 → gain register →（換圖）DTC
+    for (const [a, b] of [['DSM', 'NORM'], ['NORM', 'DTC'], ['DTC', 'HPD'], ['HPD', 'CMP'], ['REG', 'DTC']]) expect(g.edges.some((e) => e.start === a && e.end === b), `${a} → ${b}`).toBe(true)
+    for (const [a, b] of [['HPD', 'CMP'], ['CMP', 'GMAC'], ['GMAC', 'UPD'], ['UPD', 'REG'], ['REG', 'DTC'], ['NORM', 'GMAC']]) expect(loop.edges.some((e) => e.start === a && e.end === b), `迴路 ${a} → ${b}`).toBe(true)
     // 取樣率寫在訊號名稱上：sample（[n]）與 block（_k）
     expect(edgeText(g, 'NORM', 'DTC')).toBe(R`$x[n]$`)
     // 架構（docs/assumptions.md §2a）：DTC 在 reference 輸入端；comparator 的輸入是 PD 的輸出 u_pd（第 4 級的輸出），而且只有這一條
     expect(node(g, 'DTC')).toContain('在 reference 輸入端')
     expect(node(g, 'HPD')).toContain('到 PD 的輸出')
-    expect(edgeText(g, 'HPD', 'CMP')).toBe(R`PD 輸出 $u_{\mathrm{pd}}[n]$`)
-    expect(g.edges.filter((e) => e.end === 'CMP').map((e) => e.start)).toEqual(['HPD'])
+    for (const graph of [g, loop]) {
+      expect(edgeText(graph, 'HPD', 'CMP')).toBe(R`PD 輸出 $u_{\mathrm{pd}}[n]$`)
+      expect(graph.edges.filter((e) => e.end === 'CMP').map((e) => e.start)).toEqual(['HPD'])
+      expect(edgeText(graph, 'REG', 'DTC')).toBe(R`$w_{\mathrm{app}}$`)
+    }
     expect(g.edges.some((e) => e.start === 'DTC' && (e.end === 'CMP' || e.end === 'GMAC'))).toBe(false)
     // DTC 的輸入只有 code 與校正係數（沒有任何一條線從 divider 或 PD 接進 DTC）
     expect(g.edges.filter((e) => e.end === 'DTC').map((e) => e.start).sort()).toEqual(['NORM', 'REG'])
-    expect(edgeText(g, 'CMP', 'GMAC')).toBe(R`$q[n]$`)
-    expect(edgeText(g, 'GMAC', 'UPD')).toBe(R`$G_k$`)
-    expect(node(g, 'UPD')).toContain(R`$w_{k+1} = w_k + \mu\cdot G_k$`)
-    expect(node(g, 'REG')).toContain(R`$w_{\mathrm{app}} = \mathrm{phys}(w_{k-d})$`)
+    expect(edgeText(loop, 'CMP', 'GMAC')).toBe(R`$q[n]$`)
+    expect(edgeText(loop, 'GMAC', 'UPD')).toBe(R`$G_k$`)
+    expect(node(loop, 'UPD')).toContain(R`$w_{k+1} = w_k + \mu\cdot G_k$`)
+    expect(node(loop, 'REG')).toContain(R`$w_{\mathrm{app}} = \mathrm{phys}(w_{k-d})$`)
     expect(node(g, 'NORM')).toContain(R`$x = (r - o)\cdot s$`)
     // regressor 走另一條線進 GMAC；輸出端不在校正迴路裡
-    expect(edgeText(g, 'NORM', 'GMAC')).toContain(R`$x_{\mathrm{ref}}$`)
+    expect(edgeText(loop, 'NORM', 'GMAC')).toContain(R`$x_{\mathrm{ref}}$`)
     expect(g.edges.some((e) => e.start === 'TOUT' && e.end !== 'OUT')).toBe(false)
+    expect(CHART_CAL_LOOP).not.toMatch(/TOUT|t_\{\\mathrm\{out\}\}/)
     expect(PIPELINE_CHART).toMatch(/class HPD focus/)
     expect(PIPELINE_CHART).toMatch(/class TOUT alt/)
   })
@@ -152,7 +159,7 @@ describe('Lab 頁的方塊圖（真正的 mermaid parser）', () => {
     expect(into('S')).toEqual(['DIV', 'E'])
     expect(D.CHART_TWO_PATHS).toMatch(/subgraph PD\["Phase detector"\]\s+S\(\("＋"\)\)\s+end/)
     // 回授路徑：L（loop filter + VCO）→ divider → PD，中間沒有別的方塊；DTC 不在回授路徑上（沒有任何邊進到 E，divider 的輸出只接 PD）
-    expect(edgeText(two, 'L', 'DIV')).toBe(R`$\theta_{\mathrm{fb}} = L\cdot u_{\mathrm{pd}}$`)
+    expect(joined(edgeText(two, 'L', 'DIV'))).toBe(R`$\theta_{\mathrm{fb}} = L\cdot u_{\mathrm{pd}}$`)
     expect(into('DIV')).toEqual(['L'])
     expect(outOf('DIV')).toEqual(['S'])
     expect(outOf('E')).toEqual(['S'])
@@ -180,7 +187,8 @@ describe('Lab 頁的方塊圖（真正的 mermaid parser）', () => {
     expect(edgeText(two, 'L', 'OUT')).toBe(R`$\theta_{\mathrm{fb}}[n]$`)
     expect(node(two, 'CMP')).toContain(R`$H_{\mathrm{PD}} = \frac{1}{1+L}$`)
     expect(node(two, 'CMP')).toContain('high-pass')
-    expect(node(two, 'OUT')).toContain(R`$t_{\mathrm{out}} = \theta_{\mathrm{fb}} = T\cdot e_{\mathrm{DTC}}$`)
+    // 公式拆成兩行（後面接著另一個公式），比對時不含結尾的 $
+    expect(joined(node(two, 'OUT'))).toContain(R`$t_{\mathrm{out}} = \theta_{\mathrm{fb}} = T\cdot e_{\mathrm{DTC}}`)
     expect(node(two, 'OUT')).toContain(R`$T = \frac{L}{1+L}$`)
     expect(node(two, 'OUT')).toContain('low-pass')
 
@@ -212,8 +220,8 @@ describe('Lab 頁的方塊圖（真正的 mermaid parser）', () => {
     expect(node(out, 'M1')).toContain(R`$\times (a - \bar w)$`)
     expect(node(out, 'M2')).toContain(R`$\times \delta w_k$`)
     expect(node(out, 'T')).toContain(R`$T(z) = \frac{L}{1+L}$`)
-    expect(joined(node(out, 'SPUR'))).toContain(R`$A_{\mathrm{spur}} = \lvert a - \bar w\rvert\cdot s\cdot A_1\cdot\lvert T(f_1)\rvert$`)
-    expect(joined(node(out, 'JIT'))).toContain(R`$\mathrm{Var} \approx \sigma_w^2\cdot(\bar x^2 + \mathrm{Var}(T\{\tilde x\}))$`)
+    expect(joined(node(out, 'SPUR'))).toContain(R`$A_{\mathrm{spur}} = \lvert a - \bar w\rvert\cdot s \cdot A_1\cdot\lvert T(f_1)\rvert$`)
+    expect(joined(node(out, 'JIT'))).toContain(R`$\mathrm{Var} \approx \sigma_w^2\cdot (\bar x^2 + \mathrm{Var}(T\{\tilde x\}))$`)
     // 輸出端不經過 H_PD
     expect(D.CHART_OUTPUT_SPLIT).not.toContain('H_{\\mathrm{PD}}')
   })

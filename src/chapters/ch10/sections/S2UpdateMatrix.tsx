@@ -240,9 +240,9 @@ export function S2UpdateMatrix() {
           <Tex>{String.raw`\mathbf M`}</Tex> 是 <Tex>{'P\\times P'}</Tex> 的「更新矩陣」：第 i 列告訴硬體「第 i 個係數要用哪些 GMAC 的輸出、各乘多少」。把上一節的結果和這條更新式接起來，就是一個每個 block 走一圈的迴路：
         </p>
         <Fig id="update-loop">
-          先從左邊的加法點看起：<Tex>{String.raw`\boldsymbol\delta_k=\mathbf a-\mathbf w_k`}</Tex>（<Tex>{String.raw`\mathbf w_k`}</Tex> 以負號進來）。往右經過「<Tex>{String.raw`\times K_q\mathbf R`}</Tex>」（上一節的
-          F-10.1），再加上 GMAC 雜訊 <Tex>{String.raw`\boldsymbol\eta_k`}</Tex>，得到 <Tex>{String.raw`\mathbf G_k`}</Tex>；乘上藍色的 <Tex>{String.raw`\mathbf M`}</Tex> 後進入右邊的累加器（加法點 +{' '}
-          <Tex>{String.raw`z^{-1}`}</Tex>，<Tex>{String.raw`z^{-1}`}</Tex> 代表延遲一個 block），變成 <Tex>{String.raw`\mathbf w_{k+1}`}</Tex>。再看回授：<Tex>{String.raw`\mathbf w`}</Tex> 回到左邊時帶負號，所以繞一圈的增益是{' '}
+          先從最上面的加法點看起：<Tex>{String.raw`\boldsymbol\delta_k=\mathbf a-\mathbf w_k`}</Tex>（<Tex>{String.raw`\mathbf w_k`}</Tex> 以負號進來）。往下經過「<Tex>{String.raw`\times K_q\mathbf R`}</Tex>」（上一節的
+          F-10.1），再加上 GMAC 雜訊 <Tex>{String.raw`\boldsymbol\eta_k`}</Tex>，得到 <Tex>{String.raw`\mathbf G_k`}</Tex>；乘上藍色的 <Tex>{String.raw`\mathbf M`}</Tex> 後進入下面的累加器（加法點 +{' '}
+          <Tex>{String.raw`z^{-1}`}</Tex>，<Tex>{String.raw`z^{-1}`}</Tex> 代表延遲一個 block），變成 <Tex>{String.raw`\mathbf w_{k+1}`}</Tex>。再看回授：<Tex>{String.raw`\mathbf w`}</Tex> 沿右邊那條線回到最上面的加法點時帶負號，所以繞一圈的增益是{' '}
           <Tex>{String.raw`-K_q\mathbf M\mathbf R`}</Tex>——這就是下面推導出來的 <Tex>{String.raw`\mathbf A_{\mathrm{cal}}=\mathbf I-K_q\mathbf M\mathbf R`}</Tex>。圖上的「<Tex>{String.raw`\times K_q\mathbf R`}</Tex>」就是公式裡的{' '}
           <Tex>{String.raw`-\mathbf J`}</Tex>（<Tex>{String.raw`\mathbf J`}</Tex> 是 GMAC 對 <Tex>{String.raw`\mathbf w`}</Tex> 的斜率，<Tex>{String.raw`\mathbf w`}</Tex> 變大時 <Tex>{String.raw`\mathbf G`}</Tex> 變小，所以帶負號）。
         </Fig>

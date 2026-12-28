@@ -415,11 +415,13 @@ describe('Ch04 方塊圖：內容與公式、模型一致', () => {
     expect(fast.edge('DSM', 'RES').text).toBe(R`residue $s[n] / M$`)
     expect(oneLine(fast.node('DTC').text)).toBe(DTC_LABEL)
     expect(oneLine(fast.node('GC').text)).toBe(R`Gain code correction $w_k\,x[n]$`)
-    expect(oneLine(fast.node('FCW').text)).toBe(R`FCW $= N_\mathrm{int} + \mathrm{frac}$`)
+    // FCW 併進 DSM 方塊的第一行（少一層，圖高才壓在 900px 以內）
+    expect(oneLine(fast.node('DSM').text)).toBe(R`FCW $= N_\mathrm{int} + \mathrm{frac}$ Delta-Sigma modulator 累加器 $s[n]$`)
+    expect(fast.nodes.some((n) => n.id === 'FCW')).toBe(false)
     expect(fast.edge('RES', 'LMS').text).toBe(R`code $x[n]$`)
     expect(fast.edge('LMS', 'GC').text).toBe(R`gain $w_k$`)
     expect(fast.node('LMS').classes).toEqual(['focus'])
-    for (const [a, b] of [['RES', 'GC'], ['GC', 'DTC'], ['REF', 'DTC'], ['DTC', 'PD'], ['PD', 'EOUT'], ['EOUT', 'PLLF'], ['PLLF', 'VCO'], ['VCO', 'DIV'], ['DIV', 'PD'], ['DIVCTL', 'DIV'], ['FCW', 'DSM']]) expect(() => fast.edge(a, b), `${a} → ${b}`).not.toThrow()
+    for (const [a, b] of [['RES', 'GC'], ['GC', 'DTC'], ['REF', 'DTC'], ['DTC', 'PD'], ['PD', 'EOUT'], ['EOUT', 'PLLF'], ['PLLF', 'VCO'], ['VCO', 'DIV'], ['DIV', 'PD'], ['DIVCTL', 'DIV']]) expect(() => fast.edge(a, b), `${a} → ${b}`).not.toThrow()
     expect(fast.subGraphs.map((s) => s.title)).toEqual(['主 PLL 迴路（每拍）'])
     // 框裡只有主 PLL 迴路的七個方塊；divider control 是 DSM 那一側的數位邏輯，放在框外（carry 那條長線才不必穿過框裡的 feedback edge）
     expect([...fast.subGraphs[0].nodes].sort()).toEqual(['DIV', 'DTC', 'EOUT', 'PD', 'PLLF', 'REF', 'VCO'])
@@ -442,14 +444,15 @@ describe('Ch04 方塊圖：內容與公式、模型一致', () => {
     expect(fast.into('LMS').map((e) => e.start).sort()).toEqual(['EOUT', 'RES'])
     expect(fast.edges.filter((e) => e.stroke === 'dotted').map((e) => `${e.start}>${e.end}`)).toEqual(['EOUT>LMS'])
 
-    // 慢的部分（由上往下走一圈）：reference 端的 DTC → PD → 加法點（PD 量到的時間誤差 ＋ 雜訊 = PD 輸出 e[n]）→ comparator → GMAC（q × x_ref）→ ÷N → ×μ → accumulator → w_k → gain correction → 回到 DTC
+    // 慢的部分（由上往下走一圈）：reference 端的 DTC → PD → 加法點（PD 量到的時間誤差 ＋ 雜訊 = PD 輸出 e[n]）→ comparator → GMAC（q × x_ref，再 ÷N）→ accumulator（×μ） → w_k → gain correction → 回到 DTC
     const f = await flow(CONCEPT_LMS_LOOP)
-    expect(oneLine(f.node('GMAC').text)).toBe(R`GMAC $S_k = \sum q[n]\,x_\mathrm{ref}[n]$`)
-    expect(oneLine(f.node('SCALE').text)).toBe(R`Normalize $G_k = S_k / N$ step $\mu$`)
+    // S_k（總和）與 G_k（平均）分開寫；normalize 併在 GMAC 那一格的第二行（少一層，圖高才在 900px 以內）
+    expect(oneLine(f.node('GMAC').text)).toBe(R`GMAC：$S_k = \sum q[n]\,x_\mathrm{ref}[n]$ Normalize：$G_k = S_k / N$`)
+    expect(f.nodes.map((v) => v.id)).not.toContain('SCALE')
     expect(oneLine(f.node('CMP').text)).toBe(R`1-bit comparator $b[n] = 1$ 若 $e[n] \ge 0$ $q[n] = 2b[n] - 1$`)
     expect(oneLine(f.node('ALIGN').text)).toContain(R`$x[n-D]$`)
     expect(oneLine(f.node('NOISE').text)).toBe(R`comparator 前雜訊 $v[n]$ RMS $\sigma_v$`)
-    expect(oneLine(f.node('ACC').text)).toBe(R`Gain accumulator $w_{k+1} = w_k + \mu\,G_k$`)
+    expect(oneLine(f.node('ACC').text)).toBe(R`Gain accumulator（step $\mu$） $w_{k+1} = w_k + \mu\,G_k$`)
     expect(oneLine(f.node('DTC').text)).toBe(DTC_LABEL)
     // 雜訊注入點：PD 後面的加法點，兩個輸入是「PD 量到的時間誤差」與 v[n]，輸出就是 PD 輸出 e[n]
     expect(f.node('SUM').type).toBe('circle')
@@ -463,8 +466,7 @@ describe('Ch04 方塊圖：內容與公式、模型一致', () => {
     expect(oneLine(f.edge('SUM', 'CMP').text)).toBe(R`PD 輸出 $e[n]$（fs） 也送進 loop filter`)
     expect(f.edge('ALIGN', 'GMAC').text).toBe(R`$x_\mathrm{ref}[n]$`)
     expect(f.edge('CMP', 'GMAC').text).toBe(R`$q[n]$`)
-    expect(f.edge('GMAC', 'SCALE').text).toBe(R`$S_k$`)
-    expect(f.edge('SCALE', 'ACC').text).toBe(R`$\mu\,G_k$`)
+    expect(f.edge('GMAC', 'ACC').text).toBe(R`$G_k$`)
     expect(f.edge('ACC', 'GC').text).toBe(R`gain $w_k$`)
     expect(f.edge('RES', 'ALIGN').text).toBe(R`code $x[n]$`)
     for (const [a, b] of [['RES', 'GC'], ['RES', 'ALIGN'], ['GC', 'DTC'], ['DTC', 'PD'], ['PD', 'SUM']]) expect(() => f.edge(a, b), `${a} → ${b}`).not.toThrow()
@@ -482,8 +484,8 @@ describe('Ch04 方塊圖：內容與公式、模型一致', () => {
     expect(f.edges.filter((e) => e.stroke === 'dotted').map((e) => `${e.start}>${e.end}`)).toEqual(['SUM>CMP'])
     // subgraph 標題只有一行（原本的「LMS 校正迴路（每個 block 更新一次）」太長，被折成兩行、第二行壓在方塊後面）
     expect(f.subGraphs.map((s) => s.title)).toEqual(['LMS 校正迴路（block rate）'])
-    expect([...f.subGraphs[0].nodes].sort()).toEqual(['ACC', 'ALIGN', 'CMP', 'GMAC', 'SCALE'])
-    expect([...f.nodes.filter((v) => v.classes.includes('focus')).map((v) => v.id)].sort()).toEqual(['ACC', 'GMAC', 'SCALE'])
+    expect([...f.subGraphs[0].nodes].sort()).toEqual(['ACC', 'ALIGN', 'CMP', 'GMAC'])
+    expect([...f.nodes.filter((v) => v.classes.includes('focus')).map((v) => v.id)].sort()).toEqual(['ACC', 'GMAC'])
     // 兩張圖共用的方塊：快迴路圖的 PD、RES、GC、DTC 在慢迴路圖裡再出現一次，名稱相同
     for (const id of ['PD', 'RES', 'GC', 'DTC']) expect(() => fast.node(id) && f.node(id), id).not.toThrow()
     expect(oneLine(f.node('GC').text)).toBe(oneLine(fast.node('GC').text))
@@ -495,7 +497,7 @@ describe('Ch04 方塊圖：內容與公式、模型一致', () => {
     // carry 那條線寫在 residue 之前（carry 才會排在最左邊）、divider control 在框外；圖 4-2 從 DTC 開始。
     // 這樣排兩張圖都沒有任何交叉（瀏覽器裡逐條連線量過，見 diagrams.ts 的說明）；順序一換，DTC 會被排到最下面，或 carry 和 feedback edge 交叉，所以釘住
     expect(fast.nodes[0].id).toBe('RES')
-    expect(CONCEPT_FAST_LOOP.split('\n')[1].trim()).toMatch(/^RES\[/)
+    expect(CONCEPT_FAST_LOOP.split('\n')[2].trim()).toMatch(/^RES\[/) // 第 0 行是 flowchart TB、第 1 行是 %%{init}%%
     expect(fast.edges.findIndex((e) => e.start === 'DSM' && e.end === 'DIVCTL')).toBeLessThan(fast.edges.findIndex((e) => e.start === 'DSM' && e.end === 'RES'))
     expect(fast.edges.findIndex((e) => e.start === 'GC' && e.end === 'DTC')).toBeLessThan(fast.edges.findIndex((e) => e.start === 'REF' && e.end === 'DTC'))
     expect(fast.edges.findIndex((e) => e.start === 'DIVCTL' && e.end === 'DIV')).toBeLessThan(fast.edges.findIndex((e) => e.start === 'VCO' && e.end === 'DIV'))

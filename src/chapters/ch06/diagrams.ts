@@ -94,6 +94,7 @@ ${STYLE}
  * 再加上 comparator 前的雜訊 v 才是 comparator 的輸入 e_PD。
  */
 export const CHART_ERROR_PATH = String.raw`flowchart TB
+%%{init: {"flowchart": {"nodeSpacing": 28, "rankSpacing": 22, "padding": 9}}}%%
   W["校正值 $w_k$<br/>每個 block 更新一次"]
   A["真實 gain $a$"]
   A -- "＋" --> DS(("＋"))
@@ -243,6 +244,7 @@ ${STYLE}
 
 /** 圖 6.13：CT 原型 ↔ DT 迴路的對應（E44）——積分器、PI 係數、頻率軸、延遲，以及什麼時候 CT 夠準。 */
 export const CHART_CT_DT_MAP = String.raw`flowchart LR
+%%{init: {"flowchart": {"nodeSpacing": 30, "rankSpacing": 30}}}%%
   C1["CT：積分器 $1/s$"] -- "$1 - z^{-1} \approx s\,T_s$" --> D1["DT：累加器 $1/(1 - z^{-1})$"]
   C2["CT：PI 濾波器<br/>$2\zeta\omega_n + \omega_n^2/s$"] -- "係數乘 $T_s$、$T_s^2$" --> D2["DT：$K_p + K_i/(1 - z^{-1})$<br/>$K_p = 2\zeta\omega_nT_s$<br/>$K_i = (\omega_nT_s)^2$"]
   C3["CT：頻率 $\omega$<br/>單位 rad/s"] -- "$\Omega = \omega T_s$" --> D3["DT：$\Omega$，單位 rad/sample<br/>在單位圓 $z = e^{j\Omega}$ 上求值"]
@@ -334,10 +336,11 @@ ${STYLE}
 
 /** 圖 6.18：近整數 FCW 把 regressor 的能量搬進 Type-II 的反相頻帶（Δ = Ω₀/(ω_n·T_s) ≪ 1）。 */
 export const CHART_NEAR_INTEGER = String.raw`flowchart TB
+%%{init: {"flowchart": {"nodeSpacing": 30, "rankSpacing": 26, "padding": 9}}}%%
   FCW["FCW = 整數 + $\mathrm{frac}$<br/>$\mathrm{frac}$ 很小：近整數"] --> DSM["一階 DSM 累加器"]
   DSM --> SAW["residue $x[n]$ 是慢鋸齒<br/>每 $1/\mathrm{frac}$ 個 sample 折返一次"]
   SAW --> F0["基頻 $\Omega_0 = 2\pi\,\mathrm{frac}$<br/>第 $k$ 次諧波的功率正比於 $1/k^2$"]
-  F0 --> Q{"$\Delta = \Omega_0/(\omega_nT_s)$<br/>和 1 比"}
+  F0 --> Q{{"$\Delta = \Omega_0/(\omega_nT_s)$<br/>和 1 比"}}
   Q -- "$\Delta$ 遠大於 1" --> OUT["所有諧波都在迴路頻寬外<br/>$\operatorname{Re}H$ 接近 $+1$：$C$ 接近 $\sigma_x^2$"]
   Q -- "$\Delta$ 遠小於 1：近整數" --> IN["低次諧波掉進 $\operatorname{Re}H$ 為負的頻帶<br/>regressor 的能量被搬進反相頻帶"]
   IN --> NET["低頻的負貢獻，和折返跳變帶來的高頻尾巴（正）<br/>幾乎抵消：$C/\sigma_x^2 \approx \frac{3}{\pi^2}\Delta^2$，是很小的正數"]
@@ -389,6 +392,7 @@ ${STYLE}
 
 /** 圖 6.22：但書 1——步階響應的正瓣（高窄）先被 erf 壓扁，負瓣（矮長）勝出，E[G] 在 δ_c 變號。 */
 export const CHART_STEP_LOBES = String.raw`flowchart TB
+%%{init: {"flowchart": {"nodeSpacing": 30, "rankSpacing": 26, "padding": 9}}}%%
   J["鋸齒折返一次<br/>等於在 PD 前加一個步階"] --> SR["Type-II 的步階響應 $s[k]$<br/>所有 $s[k]$ 加起來等於 0"]
   SR --> POS["正瓣：高而窄<br/>從 $s[0] = 1$ 開始"]
   SR --> NEG["負瓣：矮而長<br/>過衝之後慢慢回到 0"]
@@ -396,7 +400,7 @@ export const CHART_STEP_LOBES = String.raw`flowchart TB
   NEG --> E2["$|\delta u|$ 小：還在線性區<br/>負的貢獻隨 $\delta$ 等比例長大"]
   E1 -- "＋（值為正）" --> S(("＋"))
   E2 -- "＋（值為負）" --> S
-  S --> R{"平均更新 $E[G]$ 和 $\delta$ 同號嗎？"}
+  S --> R{{"平均更新 $E[G]$ 和 $\delta$ 同號嗎？"}}
   R -- "$|\delta|$ 小於 $\delta_c$：同號" --> A["把 $\delta$ 拉回 0"]
   R -- "$|\delta|$ 大於 $\delta_c$：反號" --> B["把 $\delta$ 往外推"]
 ${STYLE}
@@ -424,6 +428,7 @@ ${STYLE}
  * 架構（docs/assumptions.md §2a）：DTC 在 reference 輸入端；「主 PLL 的誤差路徑」的輸出就是 PD 的輸出，comparator 的輸入從那裡來。
  */
 export const CHART_BLOCK_TIMING = String.raw`sequenceDiagram
+%%{init: {"sequence": {"width": 110, "actorMargin": 24, "messageMargin": 30}}}%%
   participant DTC as reference<br/>輸入端的 DTC
   participant PLL as 主 PLL 的誤差路徑<br/>（到 PD 的輸出）
   participant CMP as 1-bit comparator
@@ -462,6 +467,7 @@ ${STYLE}
 
 /** 圖 6.26：綜合手算 HC-06.8 的計算順序（圈號 = 手算題的步驟編號）。 */
 export const CHART_HANDCALC_FLOW = String.raw`flowchart TB
+%%{init: {"flowchart": {"nodeSpacing": 30, "rankSpacing": 28, "padding": 10}}}%%
   IN["輸入：$\mathrm{frac}$、$\omega_nT_s$、$d$、$D$、$\mu$、$\sigma_v$"] --> KI["① $K_i = (\omega_nT_s)^2$"]
   IN --> DEL["② $\Delta = 2\pi\,\mathrm{frac}/(\omega_nT_s)$<br/>遠小於 1 才算近整數"]
   IN --> TD["③ $t_D = D\,\mathrm{frac}$<br/>④ $R_x[D]/\sigma_x^2 = 1 - 6\,t_D(1 - t_D)$"]

@@ -56,17 +56,17 @@ const SIGMA_V = String(EX.input.sigmaV) // 100
  * δt 留在 PD 上的 residual 和雜訊 v[n] 一起進 comparator——這條回授就是 §12.1 的恢復力。
  */
 export const NOISE_CHAIN_CHART = String.raw`flowchart TB
-  V["$v[n]$：comparator 前雜訊<br/>$\sigma_v = ${numUnit(SIGMA_V, 'fs')}$"] --> Q["1-bit comparator<br/>$q = \mathrm{sign}(e)$"]
-  Q --> G["GMAC 平均<br/>$G_k = \frac{1}{N}\sum q\,x$<br/>雜訊 $\eta_k$"]
-  G --> U["LMS 更新<br/>$w \leftarrow w + \mu G$"]
-  U --> W["係數雜訊 $\delta w_k$<br/>（gain-equivalent）"]
+  V["$v[n]$：comparator 前雜訊，$\sigma_v = ${numUnit(SIGMA_V, 'fs')}$"] --> Q["1-bit comparator：$q = \mathrm{sign}(e)$"]
+  Q --> G["GMAC 平均：$G_k = \frac{1}{N}\sum q\,x$，雜訊 $\eta_k$"]
+  G --> U["LMS 更新：$w \leftarrow w + \mu G$"]
+  U --> W["係數雜訊 $\delta w_k$（gain-equivalent）"]
   W --> M(("$\times$"))
   X["DSM code $x[n]$"] --> M
   X -. "GMAC 也用同一個 code<br/>做相關" .-> G
-  M --> DT["$\delta t[n] = x\,\delta w$<br/>reference 端的 DTC<br/>多補償的時間"]
-  DT --> T["$T = L/(1+L)$<br/>PLL output：low-pass"]
-  DT --> PD["$H_{\mathrm{PD}} = 1/(1+L)$<br/>PD residual：high-pass"]
-  T --> OUT["$\phi_{\mathrm{out}} = -2\pi f_{\mathrm{out}}\,T\,\delta t$<br/>jitter skirt 或 spur"]
+  M --> DT["$\delta t[n] = x\,\delta w$：reference 端的 DTC 多補償的時間"]
+  DT --> T["$T = L/(1+L)$：PLL output，low-pass"]
+  DT --> PD["$H_{\mathrm{PD}} = 1/(1+L)$：PD residual，high-pass"]
+  T --> OUT["$\phi_{\mathrm{out}} = -2\pi f_{\mathrm{out}}\,T\,\delta t$：jitter skirt 或 spur"]
   PD -. "PD 的輸出 $e[n]$：<br/>comparator 取它的正負號" .-> Q
 ${CLASSES}
   class M focus`
@@ -74,19 +74,18 @@ ${CLASSES}
 /** 同一條鏈的數學模型：每一級的轉移函數與取樣率（sample 索引 n／block 索引 k） */
 export const CHART_TF_CHAIN = String.raw`flowchart TB
   subgraph FS1["(1) sample rate $f_s$（索引 $n$）"]
-    V["$v[n]$：comparator 前雜訊<br/>$\sigma_v = ${numUnit(SIGMA_V, 'fs')}$"]
-    CQ["1-bit comparator，再乘上 code<br/>$q[n]\,x[n]$"]
+    V["$v[n]$：comparator 前雜訊，$\sigma_v = ${numUnit(SIGMA_V, 'fs')}$"]
+    CQ["1-bit comparator，再乘上 code：$q[n]\,x[n]$"]
   end
   subgraph FU["(2) block rate $f_u = f_s/N$（索引 $k$）"]
-    AVG["GMAC：平均 $N$ 筆<br/>剩下的起伏是 $\eta_k$"]
-    H["LMS 閉迴路：$\eta \to \delta w$<br/>$H(z) = \mu/(z - p)$"]
+    AVG["GMAC：平均 $N$ 筆，剩下的起伏是 $\eta_k$"]
+    H["LMS 閉迴路：$\eta \to \delta w$，$H(z) = \mu/(z - p)$"]
   end
   subgraph FS2["(3) 回到 sample rate $f_s$（索引 $n$）"]
     ZOH["ZOH：每個 $\delta w_k$ 保持 $N$ 個 sample"]
     X["code $x[n]$"]
     M(("$\times$"))
-    T["PLL 到輸出：$T(f) = L/(1+L)$<br/>low-pass"]
-    OUT["$\phi_{\mathrm{out}} = -2\pi f_{\mathrm{out}}\,T\,\delta t$<br/>skirt 或 spur"]
+    T["PLL 到輸出：$T(f) = L/(1+L)$，low-pass<br/>$\phi_{\mathrm{out}} = -2\pi f_{\mathrm{out}}\,T\,\delta t$：skirt 或 spur"]
   end
   V --> CQ
   CQ --> AVG
@@ -95,7 +94,6 @@ export const CHART_TF_CHAIN = String.raw`flowchart TB
   ZOH -- "$\delta w[n]$" --> M
   X --> M
   M -- "$\delta t[n] = x[n]\,\delta w[n]$" --> T
-  T --> OUT
 ${CLASSES}
   class H,M focus`
 
@@ -128,11 +126,12 @@ ${CLASSES}
 
 /** 係數更新迴圈：累加器 δw_{k+1} = δw_k + μ·G_k，加上 GMAC 的恢復力 G_k = η_k − K·δw_k */
 export const CHART_UPDATE_LOOP = String.raw`flowchart LR
+%%{init: {"flowchart": {"nodeSpacing": 34, "rankSpacing": 30}}}%%
   ETA["$\eta_k$<br/>GMAC 雜訊"] -- "$+$" --> S1(("$+$"))
   S1 -- "$G_k$" --> MU["$\times\,\mu$"]
   MU -- "$+\mu G_k$" --> S2(("$+$"))
   S2 -- "$\delta w_{k+1}$" --> D["$z^{-1}$<br/>延遲一個 block"]
-  D -- "$\delta w_k$" --> OUT["係數偏差 $\delta w_k$"]
+  D -- "$\delta w_k$" --> OUT["係數偏差<br/>$\delta w_k$"]
   D -- "$+\delta w_k$<br/>（累加器記住舊值）" --> S2
   D --> KB["$\times K$"]
   KB -- "$-K\,\delta w_k$<br/>（恢復力）" --> S1
@@ -214,13 +213,13 @@ ${CLASSES}
 
 /** 由 pole 判斷 H 的型態，決定 −3 dB 頻寬存不存在（E27；與 calNoise.ts 的 bwRegime() 相同的判斷順序） */
 export const CHART_BW_REGIME = String.raw`flowchart TB
-  P["pole $p = 1 - \mu K$"] --> D1{"$|p| \ge 1$？<br/>（$\mu K \le 0$ 或 $\mu K \ge 2$）"}
-  D1 -- "是" --> U["不穩定：沒有穩態<br/>不顯示任何頻寬"]
-  D1 -- "否" --> D2{"$p \ge 0$？<br/>（$\mu K \le 1$）"}
+  P["pole $p = 1 - \mu K$"] --> D1{{"$|p| \ge 1$？（$\mu K \le 0$ 或 $\mu K \ge 2$）"}}
+  D1 -- "是" --> U["不穩定：沒有穩態，不顯示任何頻寬"]
+  D1 -- "否" --> D2{{"$p \ge 0$？（$\mu K \le 1$）"}}
   D2 -- "否" --> HP["high-pass：雜訊集中在 $f_u/2$ 附近<br/>low-pass 的頻寬定義不適用"]
-  D2 -- "是" --> D3{"$p = 0$？"}
+  D2 -- "是" --> D3{{"$p = 0$？"}}
   D3 -- "是" --> FL["flat：係數雜訊是白色<br/>沒有 $\mathord{-}3\ \mathrm{dB}$ 點"]
-  D3 -- "否" --> D4{"$p \ge 3 - 2\sqrt{2} \approx ${(3 - 2 * Math.SQRT2).toFixed(4)}$？<br/>（$\mu K \le ${(2 * Math.SQRT2 - 2).toFixed(4)}$）"}
+  D3 -- "否" --> D4{{"$p \ge 3 - 2\sqrt{2} \approx ${(3 - 2 * Math.SQRT2).toFixed(4)}$？（$\mu K \le ${(2 * Math.SQRT2 - 2).toFixed(4)}$）"}}
   D4 -- "否" --> N3["low-pass，但衰減不足 $3\ \mathrm{dB}$<br/>$-3\ \mathrm{dB}$ 點不存在"]
   D4 -- "是" --> OK["low-pass：exact $\mathord{-}3\ \mathrm{dB}$ 存在<br/>$\Omega_{3\mathrm{dB}} = 2\arcsin\frac{1 - p}{2\sqrt{p}}$"]
 ${CLASSES}
@@ -247,8 +246,8 @@ ${CLASSES}
  * 多補償的部分是 δt[n] = x[n]·δw[n]（F-12.11）。
  */
 export const CHART_GAIN_MULT = String.raw`flowchart LR
-  WS["$w^*$：固定點<br/>（LMS 平均停下來的 gain）"] -- "$+$" --> S(("$+$"))
-  DW["$\delta w[n]$：係數的抖動<br/>每 $N$ 個 sample 才換一次值"] -- "$+$" --> S
+  WS["$w^*$：固定點<br/>（LMS 平均停下來<br/>的 gain）"] -- "$+$" --> S(("$+$"))
+  DW["$\delta w[n]$：係數的抖動<br/>每 $N$ 個 sample<br/>才換一次值"] -- "$+$" --> S
   S -- "$w[n] = w^* + \delta w[n]$" --> M(("$\times$"))
   X["code $x[n]$"] --> M
   M --> DLY["DTC 的補償量 $w[n]\,x[n]$<br/>延遲 $\tau = T_0 - w[n]\,x[n]$"]

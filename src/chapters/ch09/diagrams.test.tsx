@@ -13,6 +13,7 @@ import {
   CHART_DC_NULL,
   CHART_EIGEN_MODES,
   CHART_ERROR_MODEL,
+  CHART_SAMPLE_PATH,
   CHART_GAUGE_LMS_PATH,
   CHART_GAUGE_SHIFT,
   CHART_IDENTIFIABLE_TREE,
@@ -64,7 +65,7 @@ vi.mock('mermaid', async (importOriginal) => {
 vi.mock('plotly.js-cartesian-dist-min', async () => (await import('@/test/mocks/plotly')).plotlyModule())
 
 /** 本章新增的方塊圖張數（不含章首的系統地圖）；頁面上的 Mermaid 圖總數 = 這個數 + 1 */
-const DIAGRAM_COUNT = 20
+const DIAGRAM_COUNT = 21
 
 interface FlowVertex {
   id: string
@@ -143,6 +144,7 @@ const ALL_CHARTS: [string, string][] = [
   ['CHART_TWO_KNOB', CHART_TWO_KNOB],
   ['CHART_MATRIX_MACHINE', CHART_MATRIX_MACHINE],
   ['CHART_ERROR_MODEL', CHART_ERROR_MODEL],
+  ['CHART_SAMPLE_PATH', CHART_SAMPLE_PATH],
   ['CHART_BLOCK_LOOP', CHART_BLOCK_LOOP],
   ['CHART_COUPLED_MEAN', CHART_COUPLED_MEAN],
   ['CHART_EIGEN_MODES', CHART_EIGEN_MODES],
@@ -331,25 +333,32 @@ describe('Ch09 方塊圖：正負號、箭頭方向、取樣率與正文公式�
     expect(FORMULAS.find((f) => f.id === 'F-09.1')?.tex).toContain(String.raw`\boldsymbol\delta_k=\mathbf a-\mathbf w_k`)
   })
 
-  it('圖 9.4 block LMS（F-09.2／F-09.3）：δ_k = a − w_k、w_(k+1) = w_k + μG_k、G_k 是 block 平均、延遲是一個 block', async () => {
+  it('圖 9.4／9.5 block LMS（F-09.2／F-09.3）：δ_k = a − w_k、w_(k+1) = w_k + μG_k、G_k 是 block 平均、延遲是一個 block（sample 路徑與 block 迴圈兩張圖）', async () => {
+    // 第一張：sample rate 的路徑（δ_k 在 block 內固定）
+    const sp = await flow(CHART_SAMPLE_PATH)
+    expect(sp.dir).toBe('TB')
+    expect(edge(sp.e, 'D', 'DOT').text).toBe(String.raw`$\boldsymbol\delta_k = \mathbf a - \mathbf w_k$`)
+    // e = uᵀδ + v
+    expect(edge(sp.e, 'DOT', 'SE').text).toBe('＋')
+    expect(edge(sp.e, 'V', 'SE').text).toBe('＋')
+    expect(edge(sp.e, 'SE', 'DET').text).toContain('e[n]')
+    expect(edge(sp.e, 'SE', 'DET').text).toContain('PD 輸出') // 偵測器的輸入就是 PD 的輸出 e[n]（docs/assumptions.md §2a）
+    // 偵測器 → 相關（regressor 同時進內積與相關器）→ GMAC 平均
+    edge(sp.e, 'U', 'DOT')
+    edge(sp.e, 'U', 'COR')
+    edge(sp.e, 'DET', 'COR')
+    expect(sp.v.get('DET')?.text).toContain('$t = e$')
+    expect(sp.v.get('DET')?.text).toContain(String.raw`$t = \mathrm{sign}(e)$`)
+    expect(sp.v.get('AVG')?.text).toContain(String.raw`$\mathbf G_k = (1/N) \sum t[n] \cdot \mathbf u[n]$`) // 平均，不是總和
+    expect(edge(sp.e, 'AVG', 'GO').text).toContain('每個 block')
+    // 第二張：block rate 的迴圈。GMAC 方塊的式子與第一張相同（同一個 G_k）
     const { v, e, dir } = await flow(CHART_BLOCK_LOOP)
     expect(dir).toBe('TB')
     // δ = a − w：真值 +、係數 −
     expect(edge(e, 'A', 'SD').text).toBe('＋')
     expect(edge(e, 'Z', 'SD').text).toBe(String.raw`− $\mathbf w_k$`)
-    expect(edge(e, 'SD', 'DOT').text).toBe(String.raw`$\boldsymbol\delta_k = \mathbf a - \mathbf w_k$`)
-    // e = uᵀδ + v
-    expect(edge(e, 'DOT', 'SE').text).toBe('＋')
-    expect(edge(e, 'V', 'SE').text).toBe('＋')
-    expect(edge(e, 'SE', 'DET').text).toContain('e[n]')
-    expect(edge(e, 'SE', 'DET').text).toContain('PD 輸出') // 偵測器的輸入就是 PD 的輸出 e[n]（docs/assumptions.md §2a）
-    // 偵測器 → 相關（regressor 同時進內積與相關器）→ GMAC 平均
-    edge(e, 'U', 'DOT')
-    edge(e, 'U', 'COR')
-    edge(e, 'DET', 'COR')
-    expect(v.get('DET')?.text).toContain('$t = e$')
-    expect(v.get('DET')?.text).toContain(String.raw`$t = \mathrm{sign}(e)$`)
-    expect(v.get('AVG')?.text).toContain(String.raw`$\mathbf G_k = (1/N) \sum t[n] \cdot \mathbf u[n]$`) // 平均，不是總和
+    expect(edge(e, 'SD', 'AVG').text).toBe(String.raw`$\boldsymbol\delta_k = \mathbf a - \mathbf w_k$`)
+    expect(v.get('AVG')?.text).toContain(String.raw`$\mathbf G_k = (1/N) \sum t[n] \cdot \mathbf u[n]$`)
     expect(edge(e, 'AVG', 'MU').text).toContain('每個 block')
     // 累加器：w_(k+1) = w_k + μG_k，z⁻¹ 是一個 block
     expect(edge(e, 'MU', 'ACC').text).toBe('＋')
@@ -358,7 +367,7 @@ describe('Ch09 方塊圖：正負號、箭頭方向、取樣率與正文公式�
     expect(v.get('Z')?.text).toMatch(/z\^\{-1\}.*一個 block/)
   })
 
-  it('圖 9.5 耦合的平均遞迴：E[δ₁] ← E[δ₁] − g(E[δ₁] + ρE[δ₂])；紅色的線恰好是兩條係數 ρ 的交叉路徑', async () => {
+  it('圖 9.6 耦合的平均遞迴：E[δ₁] ← E[δ₁] − g(E[δ₁] + ρE[δ₂])；紅色的線恰好是兩條係數 ρ 的交叉路徑', async () => {
     const { v, e } = await flow(CHART_COUPLED_MEAN)
     // 進入加法點的係數就是 R = [[1, ρ], [ρ, 1]] 的元素：對角 1、非對角 ρ
     expect(edge(e, 'D1', 'S1').text).toBe(String.raw`＋ $1 \cdot E[\delta_1]$`)
@@ -392,7 +401,7 @@ describe('Ch09 方塊圖：正負號、箭頭方向、取樣率與正文公式�
     expect(byDiagram[1]).toBeCloseTo(0.5, 14)
   })
 
-  it('圖 9.6 eigen-mode（F-09.4）：旋轉 Qᵀ → 兩條互不相連的一階迴路 p_i = 1 − g·λ_i → 轉回 Q', async () => {
+  it('圖 9.7 eigen-mode（F-09.4）：旋轉 Qᵀ → 兩條互不相連的一階迴路 p_i = 1 − g·λ_i → 轉回 Q', async () => {
     const { v, e } = await flow(CHART_EIGEN_MODES)
     expect(v.get('QT')?.text).toContain(String.raw`$\mathbf c_k = \mathbf Q^T \cdot E[\boldsymbol\delta_k]$`)
     expect(v.get('Q')?.text).toContain(String.raw`$E[\boldsymbol\delta_{k+1}] = \mathbf Q \cdot \mathbf c_{k+1}$`)
@@ -411,7 +420,7 @@ describe('Ch09 方塊圖：正負號、箭頭方向、取樣率與正文公式�
     expect(FORMULAS.find((f) => f.id === 'F-09.4')?.tex).toContain(String.raw`p_i=1-\mu K_q\lambda_i(\mathbf R)`)
   })
 
-  it('T10/T11: 圖 9.7 的數字（1.99、0.01、199、0.005、0.995、597.65、598）都由模型算得出來', () => {
+  it('T10/T11: 圖 9.8 的數字（1.99、0.01、199、0.005、0.995、597.65、598）都由模型算得出來', () => {
     const modes = eigenModes(corr2(0.99), 0.5)
     expect(modes.lambdas[0]).toBeCloseTo(1.99, 12)
     expect(modes.lambdas[1]).toBeCloseTo(0.01, 12)
@@ -470,7 +479,7 @@ describe('Ch09 方塊圖：正負號、箭頭方向、取樣率與正文公式�
     for (const rho of [1, -1]) expect(eigenModes(corr2(rho), 0.5).kappa).toBe(Infinity)
   })
 
-  it('圖 9.8（F-09.7）：g⋆ = 2/(λ_max + λ_min)、收斂率 (κ − 1)/(κ + 1)；快模式那一格才有 g 的上限 2/λ_max', async () => {
+  it('圖 9.9（F-09.7）：g⋆ = 2/(λ_max + λ_min)、收斂率 (κ − 1)/(κ + 1)；快模式那一格才有 g 的上限 2/λ_max', async () => {
     const { v, e } = await flow(CHART_SCALAR_GAIN)
     expect(v.get('F')?.text).toContain(String.raw`$|1 - g \cdot \lambda_{\max}|$`)
     expect(v.get('F')?.text).toContain(String.raw`$g$ 到 $2 / \lambda_{\max}$ 就不再小於 1`)
@@ -487,7 +496,7 @@ describe('Ch09 方塊圖：正負號、箭頭方向、取樣率與正文公式�
     expect(Math.abs(1 - gStar * lmin)).toBeCloseTo((lmax / lmin - 1) / (lmax / lmin + 1), 12)
   })
 
-  it('E23: 圖 9.9 的數字：mean 的慢 pole 0.995 → 598；N = 1 Gaussian 的 ρ_MS = 1.98 > 1；N = 2 回到 1 以下', async () => {
+  it('E23: 圖 9.10 的數字：mean 的慢 pole 0.995 → 598；N = 1 Gaussian 的 ρ_MS = 1.98 > 1；N = 2 回到 1 以下', async () => {
     const ms1 = meanSquareRadius('gaussian', 0.99, 0.5, 1)
     const ms2 = meanSquareRadius('gaussian', 0.99, 0.5, 2)
     expect(ms1.toFixed(2)).toBe('1.98')
@@ -503,7 +512,7 @@ describe('Ch09 方塊圖：正負號、箭頭方向、取樣率與正文公式�
     expect(v.get('MSR')?.classes).toContain('warn')
   })
 
-  it('E23: 圖 9.10 ±1 code 的階梯：停在初值的機率 (1+ρ)/2 = 0.995、第一個 flip 的機率 (1−ρ)/2 = 0.005；I − 0.5·uuᵀ 對差模「不動或整個消掉」', () => {
+  it('E23: 圖 9.11 ±1 code 的階梯：停在初值的機率 (1+ρ)/2 = 0.995、第一個 flip 的機率 (1−ρ)/2 = 0.005；I − 0.5·uuᵀ 對差模「不動或整個消掉」', () => {
     const rho = 0.99
     expect((1 + rho) / 2).toBeCloseTo(0.995, 12)
     expect((1 - rho) / 2).toBeCloseTo(0.005, 12)
@@ -535,7 +544,7 @@ describe('Ch09 方塊圖：正負號、箭頭方向、取樣率與正文公式�
     expect(meanSquareRadius('gaussian', rho, 0.5, 1)).toBeGreaterThan(1)
   })
 
-  it('圖 9.11（F-09.8 vs. F-09.18）：linear 的 (g²/N)·K(P) 與 1-bit 的 (μ²/N)·R 各在自己的框裡', async () => {
+  it('圖 9.12（F-09.8 vs. F-09.18）：linear 的 (g²/N)·K(P) 與 1-bit 的 (μ²/N)·R 各在自己的框裡', async () => {
     const { v, sub, layout } = await flow(CHART_LINEAR_VS_SIGN)
     // 兩個框上下並排（linear 在上）：靠一條隱形連線，沒有它 dagre 會把兩個框排成左右並列
     expect(layout.map((x) => `${x.start}>${x.end}`)).toEqual(['LIN>SGN'])
@@ -552,7 +561,7 @@ describe('Ch09 方塊圖：正負號、箭頭方向、取樣率與正文公式�
     expect(meanSquareRadius('gaussian', 0.99, 0.5, 1, 'sign')).toBeLessThan(1)
   })
 
-  it('圖 9.12（F-09.9／F-09.10）：u → 外積 → 窗口相加 S_k → ÷N₀ → R_k → eigenvalues → α、β 判斷；每個 k 都要合格', async () => {
+  it('圖 9.13（F-09.9／F-09.10）：u → 外積 → 窗口相加 S_k → ÷N₀ → R_k → eigenvalues → α、β 判斷；每個 k 都要合格', async () => {
     const { v, e } = await flow(CHART_PE_WINDOW)
     const chain = ['U', 'OP', 'WIN', 'NORM', 'EIG', 'CHK']
     for (let i = 0; i + 1 < chain.length; i++) edge(e, chain[i], chain[i + 1])
@@ -562,7 +571,7 @@ describe('Ch09 方塊圖：正負號、箭頭方向、取樣率與正文公式�
     // λ(S_k) = N₀·λ(R_k)：判斷式用 N₀·λ 才和 F-09.9（對 S_k 的不等式）一致
     expect(v.get('CHK')?.text).toContain(String.raw`$N_0 \cdot \lambda_{\min}(\mathbf R_k) \ge \alpha$`)
     expect(v.get('CHK')?.text).toContain(String.raw`$N_0 \cdot \lambda_{\max}(\mathbf R_k) \le \beta$`)
-    expect(v.get('CHK')?.type).toBe('diamond')
+    expect(v.get('CHK')?.type).toBe('hexagon') // 決策用六角形（比菱形矮，圖才放得進 900 px）
     expect(edge(e, 'CHK', 'NEXT').text).toBe('是')
     expect(edge(e, 'CHK', 'BAD').text).toBe('否')
     const loop = edge(e, 'NEXT', 'WIN')
@@ -570,7 +579,7 @@ describe('Ch09 方塊圖：正負號、箭頭方向、取樣率與正文公式�
     expect(loop.text).toContain('每一個 $k$')
   })
 
-  it('圖 9.13（F-09.17）：每個窗口的倍數是 1 − μ·λ_min(R_k)，PE 下界 λ_min(R_k) ≥ α/N₀，條件 0 < μ ≤ 1/λ_max', async () => {
+  it('圖 9.14（F-09.17）：每個窗口的倍數是 1 − μ·λ_min(R_k)，PE 下界 λ_min(R_k) ≥ α/N₀，條件 0 < μ ≤ 1/λ_max', async () => {
     const { v, e } = await flow(CHART_PE_CONTRACTION)
     expect(edge(e, 'D0', 'D1').text).toContain(String.raw`$1 - \mu \cdot \lambda_{\min}(\mathbf R_0)$`)
     expect(edge(e, 'D1', 'D2').text).toContain(String.raw`$1 - \mu \cdot \lambda_{\min}(\mathbf R_1)$`)
@@ -580,11 +589,11 @@ describe('Ch09 方塊圖：正負號、箭頭方向、取樣率與正文公式�
     expect(FORMULAS.find((f) => f.id === 'F-09.17')?.tex).toContain(String.raw`0<\mu\le1/\lambda_{\max}(\mathbf R_k)`)
   })
 
-  it('F-09.11: 圖 9.14 ±1 code 的窗口 S_k = [[N₀, N₊−N₋], [N₊−N₋, N₀]]，λ_min = 2·min(N₊, N₋)，只有 s 全同號才退化，機率 0.606', async () => {
+  it('F-09.11: 圖 9.15 ±1 code 的窗口 S_k = [[N₀, N₊−N₋], [N₊−N₋, N₀]]，λ_min = 2·min(N₊, N₋)，只有 s 全同號才退化，機率 0.606', async () => {
     const { v, e } = await flow(CHART_PM1_DEGENERATE)
     const chain = ['CODE', 'WIN', 'SK', 'ALL']
     for (let i = 0; i + 1 < chain.length; i++) edge(e, chain[i], chain[i + 1])
-    expect(v.get('ALL')?.type).toBe('diamond')
+    expect(v.get('ALL')?.type).toBe('hexagon')
     expect(edge(e, 'ALL', 'BAD').text).toBe('是')
     expect(edge(e, 'ALL', 'GOOD').text).toBe('否')
     expect(edge(e, 'BAD', 'NUM').stroke).toBe('dotted')
@@ -619,7 +628,7 @@ describe('Ch09 方塊圖：正負號、箭頭方向、取樣率與正文公式�
     expect(lmin(B)).toBeCloseTo((2 * 1) / 4, 12)
   })
 
-  it('圖 9.15 gauge（F-09.13）：第二組是 b + c 與 a_i − c；y 標 +、y′ 標 −；結果 c·(Σx_i − 1) = 0', async () => {
+  it('圖 9.16 gauge（F-09.13）：第二組是 b + c 與 a_i − c；y 標 +、y′ 標 −；結果 c·(Σx_i − 1) = 0', async () => {
     const { v, e, sub } = await flow(CHART_GAUGE_SHIFT)
     expect(v.get('B1')?.text).toBe(String.raw`$b \times 1$`)
     expect(v.get('B2')?.text).toBe(String.raw`$(b + c) \times 1$`)
@@ -639,7 +648,7 @@ describe('Ch09 方塊圖：正負號、箭頭方向、取樣率與正文公式�
     }
   })
 
-  it('E04: 圖 9.16 DC null（F-09.15）：常數 1 與 one-hot 都經過 H_PD(1) = 0；兩個 null 方向、三個可辨識的相位差', async () => {
+  it('E04: 圖 9.17 DC null（F-09.15）：常數 1 與 one-hot 都經過 H_PD(1) = 0；兩個 null 方向、三個可辨識的相位差', async () => {
     const { v, e } = await flow(CHART_DC_NULL)
     expect(v.get('H1')?.text).toContain(String.raw`$H_{\mathrm{PD}}(z) = 1 / (1 + L(z))$`)
     for (const h of ['H1', 'H2']) expect(v.get(h)?.text).toContain(String.raw`$H_{\mathrm{PD}}(1) = 0$`)
@@ -661,7 +670,7 @@ describe('Ch09 方塊圖：正負號、箭頭方向、取樣率與正文公式�
     for (const n of [[1, 0, 0, 0, 0], [0, 1, 1, 1, 1]]) for (const x of matVec(cov, n)) expect(x).toBeCloseTo(0, 14)
   })
 
-  it('圖 9.17（F-09.19）：與 runGaugeLms 相同的訊號流——d = x̃ᵀ(θ − w_k) → H_PD → + v → e_PD → GMAC(r) → w_(k+1) = w_k + μG_k', async () => {
+  it('圖 9.18（F-09.19）：與 runGaugeLms 相同的訊號流——d = x̃ᵀ(θ − w_k) → H_PD → + v → e_PD → GMAC(r) → w_(k+1) = w_k + μG_k', async () => {
     const { v, e } = await flow(CHART_GAUGE_LMS_PATH)
     expect(v.get('DOT')?.text).toContain(String.raw`$d[n] = \tilde{\mathbf x}[n]^T (\boldsymbol\theta - \mathbf w_k)$`) // 真值減係數
     edge(e, 'X', 'DOT')
@@ -685,7 +694,7 @@ describe('Ch09 方塊圖：正負號、箭頭方向、取樣率與正文公式�
     expect(fb.text).toContain('送回 DTC 的 code')
   })
 
-  it('圖 9.17 的架構（docs/assumptions.md §2a）：DTC 在 reference 輸入端——殘餘誤差在 PD 的 reference 輸入注入；LMS 的輸入取自 PD 的輸出，不是 DTC 或 divider', async () => {
+  it('圖 9.18 的架構（docs/assumptions.md §2a）：DTC 在 reference 輸入端——殘餘誤差在 PD 的 reference 輸入注入；LMS 的輸入取自 PD 的輸出，不是 DTC 或 divider', async () => {
     const { v, e } = await flow(CHART_GAUGE_LMS_PATH)
     // DTC 補償後的殘餘誤差 d[n] 在 PD 的 reference 輸入端注入，經 H_PD 到 PD 的輸出
     expect(v.get('DOT')?.text).toContain('DTC 補償後的殘餘誤差')
@@ -716,7 +725,7 @@ describe('Ch09 方塊圖：正負號、箭頭方向、取樣率與正文公式�
     }
   })
 
-  it('圖 9.18：有恢復力的迴圈倍數是 1 − g·λ，null 方向的迴圈倍數是 1（pole = 1）；兩者的回授都以 + 進入加法點', async () => {
+  it('圖 9.19：有恢復力的迴圈倍數是 1 − g·λ，null 方向的迴圈倍數是 1（pole = 1）；兩者的回授都以 + 進入加法點', async () => {
     const { v, e, sub, layout } = await flow(CHART_RESTORING_FORCE)
     expect(layout.map((x) => `${x.start}>${x.end}`)).toEqual(['IDF>NUL'])
     expect(sub.find((s) => s.id === 'IDF')?.title).toContain(String.raw`$\lambda \gt 0$`)
@@ -735,10 +744,10 @@ describe('Ch09 方塊圖：正負號、箭頭方向、取樣率與正文公式�
     expect(v.get('N2')?.text).toContain(String.raw`$\mu \cdot \eta_k$`)
   })
 
-  it('圖 9.19 決策樹：三個判斷依序是「有沒有投影 → 每個窗口 → κ」，每個「是／否」都通到正文的結論', async () => {
+  it('圖 9.20 決策樹：三個判斷依序是「有沒有投影 → 每個窗口 → κ」，每個「是／否」都通到正文的結論', async () => {
     const { v, e, dir } = await flow(CHART_IDENTIFIABLE_TREE)
     expect(dir).toBe('TD')
-    for (const q of ['Q1', 'Q2', 'Q3']) expect(v.get(q)?.type).toBe('diamond')
+    for (const q of ['Q1', 'Q2', 'Q3']) expect(v.get(q)?.type).toBe('hexagon')
     edge(e, 'START', 'Q1')
     expect(edge(e, 'Q1', 'NO').text).toContain(String.raw`$\lambda = 0$`)
     expect(v.get('NO')?.text).toContain('pole $= 1$')
@@ -758,7 +767,7 @@ describe('Ch09 方塊圖：正負號、箭頭方向、取樣率與正文公式�
     expect(stepsToDecay(0.995)).toBe(598)
   })
 
-  it('圖 9.20 綜合手算流程：① → ⑧ 的順序與 HC-09.8 的步驟、公式一致', async () => {
+  it('圖 9.21 綜合手算流程：① → ⑧ 的順序與 HC-09.8 的步驟、公式一致', async () => {
     const { v, e } = await flow(CHART_SYNTHESIS_FLOW)
     const chain = ['IN', 'KQ', 'G', 'LAM', 'STAB', 'PS', 'K95', 'DEG', 'SPR']
     for (let i = 0; i + 1 < chain.length; i++) edge(e, chain[i], chain[i + 1])
@@ -843,11 +852,11 @@ describe('Ch09 頁面與版面：系統地圖、方塊圖的位置、章末符�
   })
 
   it('桌機寬度（1280px 不必橫向捲動）：原本橫向過寬（或被縮得太小）的 6 張圖已改成直向（TB）', async () => {
-    // 量測用 scripts/diagram-audit.mjs（真瀏覽器）：改版前 圖 9.10 寬 1361px、圖 9.13 寬 1326px，超出正文欄；
-    // 圖 9.6、9.8、9.15、9.16 雖然放得下，但被縮到 0.8 倍以下。jsdom 量不到像素，所以守住「方向」這個原因
+    // 量測用 scripts/diagram-audit.mjs（真瀏覽器）：改版前 圖 9.11 寬 1361px、圖 9.14 寬 1326px，超出正文欄；
+    // 圖 9.7、9.9、9.16、9.17 雖然放得下，但被縮到 0.8 倍以下。jsdom 量不到像素，所以守住「方向」這個原因
     const reshaped = ['CHART_EIGEN_MODES', 'CHART_SCALAR_GAIN', 'CHART_PE_CONTRACTION', 'CHART_GAUGE_SHIFT', 'CHART_DC_NULL']
     for (const name of reshaped) expect((await flow(ALL_CHARTS.find(([n]) => n === name)![1])).dir, name).toBe('TB')
-    // 狀態圖 9.10：兩個狀態各有一個標籤很長的自環，直向排列才放得進正文欄
+    // 狀態圖 9.11：兩個狀態各有一個標籤很長的自環，直向排列才放得進正文欄
     expect(CHART_PM1_STAIRCASE).toMatch(/^stateDiagram-v2\n {2}direction TB\n/)
     // 改成 TB 之後的列數也不超過 11（外層沒有巢狀 root 的圖：不同的 y 座標數）
     mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', suppressErrorRendering: true, forceLegacyMathML: true })
@@ -862,8 +871,8 @@ describe('Ch09 頁面與版面：系統地圖、方塊圖的位置、章末符�
     }
   }, 120000)
 
-  it('圖 9.4／圖 9.12 的版面（真正的 renderer）：迴圈沒有被翻面、regressor 不橫跨回授線、「否」排在「合格」的左邊', async () => {
-    // 這兩張圖只靠「宣告順序」與一條拉長的連線（SD ---> DOT）排版；dagre 的結果若改變（例如把 U 提前宣告會讓整個迴圈翻面），這裡會先發現
+  it('圖 9.4／圖 9.13 的版面（真正的 renderer）：路徑沒有被翻面、regressor 排在內積的右上方、「否」排在「合格」的左邊', async () => {
+    // 這兩張圖只靠「宣告順序」與一條拉長的連線（D ---> DOT）排版；dagre 的結果若改變，這裡會先發現
     mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', suppressErrorRendering: true, forceLegacyMathML: true })
     const place = async (name: string, chart: string) => {
       const { svg } = await mermaid.render(`ch09-order-${name}`, sanitizeMermaidSource(chart))
@@ -876,20 +885,19 @@ describe('Ch09 頁面與版面：系統地圖、方塊圖的位置、章末符�
         return [Number(m![1]), Number(m![2])]
       }
     }
-    // 圖 9.4：真值在最上、延遲 z⁻¹ 在最下（沒有翻面）；U 排在 δ 那條線旁邊（在第一個加法點與內積之間的那一列），而且在內積的右邊、回授線的左邊
-    const at = await place('block-loop', CHART_BLOCK_LOOP)
-    expect(at('A')[1]).toBeLessThan(at('SD')[1])
-    expect(at('SD')[1]).toBeLessThan(at('U')[1])
+    // 圖 9.4：δ_k 在最上、GMAC 在下面（沒有翻面）；U 排在 δ 那條線旁邊（在 δ_k 與內積之間的那一列），而且在內積的右邊
+    const at = await place('sample-path', CHART_SAMPLE_PATH)
+    expect(at('D')[1]).toBeLessThan(at('U')[1])
     expect(at('U')[1]).toBeLessThan(at('DOT')[1])
-    expect(at('DOT')[1]).toBeLessThan(at('Z')[1])
+    expect(at('DOT')[1]).toBeLessThan(at('AVG')[1])
     expect(at('U')[0]).toBeGreaterThan(at('DOT')[0])
-    // 圖 9.12：「否」（退化窗口）在「是」（這個窗口合格）的左邊，回授的虛線（合格 → 滑動窗口）才不會橫過「否」的那一條
+    // 圖 9.13：「否」（退化窗口）在「是」（這個窗口合格）的左邊，回授的虛線（合格 → 滑動窗口）才不會橫過「否」的那一條
     const win = await place('pe-window', CHART_PE_WINDOW)
     expect(win('BAD')[0]).toBeLessThan(win('NEXT')[0])
     expect(win('BAD')[1]).toBe(win('NEXT')[1]) // 兩個結論在同一列
   }, 120000)
 
-  it('圖 9.17 的版面（真正的 renderer）：沒有翻面；主路徑在左、regressor 那一側在右；任何兩條不共用節點的線都不相交（回授的虛線不橫過「PD 的輸出 → GMAC」）', async () => {
+  it('圖 9.18 的版面（真正的 renderer）：沒有翻面；主路徑在左、regressor 那一側在右；任何兩條不共用節點的線都不相交（回授的虛線不橫過「PD 的輸出 → GMAC」）', async () => {
     // 這張圖只靠「宣告順序」排版：先宣告主路徑（DOT → H → ＋ → PD 的輸出；「→ GMAC」在「→ loop filter」之前），再宣告 X → GMAC、X → HF，X → DOT 放在 X 的最後一條。
     // 若照訊號的順序從 X → DOT 寫起（2026-10-12 第一版），dagre 會把回授的虛線排在「PD 的輸出」與 GMAC 之間，橫過「LMS 的輸入取自這裡」那條線。
     // jsdom 的文字大小是替身，但節點的左右順序（dagre 的 order 階段）與尺寸無關，和真實瀏覽器相同。
@@ -1155,7 +1163,7 @@ describe('Ch09 頁面與版面：系統地圖、方塊圖的位置、章末符�
     expect(gaugeText).toContain(String.raw`\theta_{\mathrm{fb}}=L\,e_{\mathrm{PD}}`)
     expect(gaugeText).toContain(String.raw`e_{\mathrm{PD}}=\frac{1}{1+L}\,\phi_{\mathrm{dtc}}=H_{\mathrm{PD}}\,\phi_{\mathrm{dtc}}`)
     expect(gaugeText).toContain('GMAC 取的是同一個')
-    // 圖 9.17 的走讀：reference 輸入端注入、PD 輸出分給 loop filter 與 GMAC、w_k 送回 DTC 的 code
+    // 圖 9.18 的走讀：reference 輸入端注入、PD 輸出分給 loop filter 與 GMAC、w_k 送回 DTC 的 code
     const walk17 = at('[data-diagram="gauge-lms-path"]').nextElementSibling?.textContent ?? ''
     for (const t of ['reference 輸入端注入', 'PD 的輸出', 'loop filter', '同一個', '不是從 DTC 或 divider 另外拉出來的', '送回 DTC 的 code']) expect(walk17, t).toContain(t)
     // 圖上的 d[n] 就是推導裡的 φ_dtc；PMUX 的 phase offset 在回授路徑、校正由 reference 端的 DTC 補，PD 量 reference − feedback ⇒ 剩下 a_i − w_i 與 b − w_b（正負號和 d = x̃ᵀ(θ − w) 一致）

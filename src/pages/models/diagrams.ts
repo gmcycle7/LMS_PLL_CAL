@@ -13,7 +13,7 @@
  *   diagrams.test.tsx 以真正的 mermaid parser 解析每一張，並逐條核對。
  * - 顏色（深淺主題都看得清楚）：藍 = 這一段的主角；綠 = 本站已完整實作；紅 = 未實作／容易出錯的地方。
  * - 版面（docs/teaching-style.md §8）：桌機正文欄約 900px，圖要完整放進去、不需要橫向捲動。階梯圖用 `flowchart LR`（長文字換行後約 950px）；
- *   兩層迴圈是由上到下（內層在上、外層在下，`flowchart TB`）；datapath 折成三列（每列一個 `direction LR` 的 subgraph），列與列之間的連線畫在 subgraph 之間
+ *   兩層迴圈拆成兩張（一張放不進 900 px 高）：內層由上到下（`flowchart TB`），外層是一條短鏈（`flowchart LR`）；datapath 折成三列（每列一個 `direction LR` 的 subgraph），列與列之間的連線畫在 subgraph 之間
  *   （Mermaid 只要 subgraph 裡有節點連到外面，就會忽略它自己的 direction，所以跨列的箭頭不能從節點拉出去）。
  */
 
@@ -40,30 +40,37 @@ export const LEVEL_CHART = String.raw`flowchart LR
   class L6 warn`
 
 /**
- * §3：參考 Block Sign-LMS 的兩層迴圈（F-15.1、F-15.2；blockLms.ts 的 core:blockLmsInnerLoop / blockLmsGmacUpdate）。
- * 內層（索引 $n$）：$dt = (a - w_{\mathrm{app}})\,x + \mathrm{nl}(x)$ → $H_{\mathrm{PD}}$（有狀態）→ $+\,b + v$ → sign → $q\,x_{\mathrm{ref}}$ 累加。
- * 外層（索引 $k$）：$G_k = \frac{1}{N}\sum$ → $w_{k+1} = w_k + \mu\,G_k$ → 晚 $d$ 個 block、量化後才作用到 DTC。
+ * §3：參考 Block Sign-LMS 的兩層迴圈（F-15.1、F-15.2；blockLms.ts 的 core:blockLmsInnerLoop / blockLmsGmacUpdate），內層、外層各一張。
+ * 內層（索引 $n$）：$dt = (a - w_{\mathrm{app}})\,x + \mathrm{nl}(x)$ → $H_{\mathrm{PD}}$（有狀態）→ $+\,b + v$ → sign → $q\,x_{\mathrm{ref}}$。
  * 架構照 docs/assumptions.md §2a：DTC 在 reference 的輸入端，$dt$ 是它補償之後剩下的時間誤差 $t_{\mathrm{ref}}' - t_{\mathrm{fb}}$（開迴路），
  * 在 PD 的 reference 輸入端進入主 PLL；$H_{\mathrm{PD}}$ 的輸出就是 PD 的輸出（送進 loop filter 的同一個訊號），comparator 取的是它。
+ * 節點 REG 代表外層傳回來的係數，節點 OUT 是往外層的出口。
+ * REG 那條邊寫在最前面，它才會排在 code 的左邊，不和 code 到乘法器的長線交叉。
  */
 export const CHART_BLOCK_SIGN_LMS = String.raw`flowchart TB
-  subgraph FS["內層迴圈：每個 comparator sample 做一次（索引 $n$）"]
-    X(["code $x[n]$"]) --> DTC["DTC 的殘餘誤差<br/>（進 PD 的 reference 輸入端）<br/>$(a - w_{\mathrm{app}})\cdot x$<br/>$+ c_2\cdot x^2 + c_3\cdot x^3 + o$"]
-    DTC --> HPD["PLL error path $H_{\mathrm{PD}}(z)$<br/>殘餘誤差 $\to$ PD 的輸出<br/>狀態跨 block 持續"]
-    HPD -- "＋" --> S(("＋"))
-    BV(["offset $b$ 與雜訊 $v[n]$<br/>$v$ 的 RMS $= \sigma_v$"]) -- "＋" --> S
-    S -- "$e[n]$" --> CMP["1-bit comparator<br/>$e \ge 0$ 時 $q = +1$，否則 $q = -1$"]
-    CMP -- "$q[n]$" --> MUL(("$\times$"))
-    X -- "$x_{\mathrm{ref}}[n]$：$x$、$x[n-D]$ 或 filtered-$x$" --> MUL
-  end
-  subgraph FU["外層迴圈：每 $N$ 個 sample 做一次（索引 $k$）"]
-    AVG["GMAC<br/>$G_k = \frac{1}{N}\sum q[n]\cdot x_{\mathrm{ref}}[n]$"] -- "$G_k$" --> UPD["更新<br/>$w_{k+1} = w_k + \mu\cdot G_k$"]
-    UPD -- "$w_k$" --> REG["gain register<br/>$w_{\mathrm{app}} = \mathrm{phys}(w_{k-d})$"]
-  end
-  MUL -- "$q[n]\cdot x_{\mathrm{ref}}[n]$，共 $N$ 個" --> AVG
-  REG -. "$w_{\mathrm{app}}$（整個 block 內不變）" .-> DTC
+  REG(["$w_{\mathrm{app}}$（整個 block 內不變）<br/>來自外層的 gain register"]) -.-> DTC
+  X(["code $x[n]$"]) --> DTC["DTC 的殘餘誤差<br/>（進 PD 的 reference 輸入端）<br/>$(a - w_{\mathrm{app}})\cdot x$<br/>$+ c_2\cdot x^2 + c_3\cdot x^3 + o$"]
+  DTC --> HPD["PLL error path $H_{\mathrm{PD}}(z)$<br/>殘餘誤差 $\to$ PD 的輸出<br/>狀態跨 block 持續"]
+  HPD -- "＋" --> S(("＋"))
+  BV(["offset $b$ 與雜訊 $v[n]$<br/>$v$ 的 RMS $= \sigma_v$"]) -- "＋" --> S
+  S -- "$e[n]$" --> CMP["1-bit comparator<br/>$e \ge 0$ 時 $q = +1$，否則 $q = -1$"]
+  CMP -- "$q[n]$" --> MUL(("$\times$"))
+  X -- "$x_{\mathrm{ref}}[n]$：$x$、$x[n-D]$<br/>或 filtered-$x$" --> MUL
+  MUL -- "$q[n]\cdot x_{\mathrm{ref}}[n]$" --> OUT(["送到外層的 GMAC"])
   ${FOCUS}
-  class CMP,AVG focus`
+  class CMP focus`
+
+/**
+ * §3 的外層迴圈（索引 $k$）：$G_k = \frac{1}{N}\sum$ → $w_{k+1} = w_k + \mu\,G_k$ → 晚 $d$ 個 block、量化後才作用到 DTC。
+ * 節點 MUL 是內層送來的乘積，節點 DTC 是內層的 DTC（上一張圖）。
+ */
+export const CHART_BLOCK_SIGN_LMS_OUTER = String.raw`flowchart LR
+  MUL(["內層的乘積<br/>$q[n]\cdot x_{\mathrm{ref}}[n]$<br/>共 $N$ 個"]) --> AVG["GMAC<br/>$G_k = \frac{1}{N}\sum q[n]\cdot x_{\mathrm{ref}}[n]$"]
+  AVG -- "$G_k$" --> UPD["更新<br/>$w_{k+1} = w_k + \mu\cdot G_k$"]
+  UPD -- "$w_k$" --> REG["gain register<br/>$w_{\mathrm{app}} = \mathrm{phys}(w_{k-d})$"]
+  REG -. "$w_{\mathrm{app}}$" .-> DTC(["DTC<br/>（內層）"])
+  ${FOCUS}
+  class AVG focus`
 
 /**
  * §9：GMAC 到 gain register 的 RTL datapath，以及 §16.1 前 8 項檢查各自落在哪一塊（F-16.1、F-16.3、F-16.4、F-16.5）。
@@ -98,5 +105,6 @@ export const CHART_GMAC_DATAPATH = String.raw`flowchart TB
 export const MODEL_CHARTS: { name: string; section: string; chart: string }[] = [
   { name: 'LEVEL_CHART', section: '§2', chart: LEVEL_CHART },
   { name: 'CHART_BLOCK_SIGN_LMS', section: '§3', chart: CHART_BLOCK_SIGN_LMS },
+  { name: 'CHART_BLOCK_SIGN_LMS_OUTER', section: '§3', chart: CHART_BLOCK_SIGN_LMS_OUTER },
   { name: 'CHART_GMAC_DATAPATH', section: '§9', chart: CHART_GMAC_DATAPATH },
 ]

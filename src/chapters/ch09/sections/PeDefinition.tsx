@@ -49,7 +49,7 @@ export function PeDefinition() {
         <FigRef id="pe-window" /> 怎麼看：先看前幾個方塊——取連續 {m`N_0`} 筆 regressor（{m`N_0`} 是<strong>窗口長度</strong>；它和 GMAC 的 block 長度 {m`N`}
         是兩個不同的量），每一筆做外積 {m`\mathbf u\mathbf u^T`}，全部加起來得到<strong>窗口能量矩陣</strong> {m`\mathbf S_k`}（這裡的下標 {m`k`} 是窗口的起點）；除以 {m`N_0`} 就是這個窗口自己的相關矩陣 {m`\mathbf R_k`}。再看 eigenvalues——{m`\lambda_{\min}(\mathbf R_k)`} 是這個窗口裡「最弱的方向」的能量，
         {m`\lambda_{\max}(\mathbf R_k)`} 是最強的方向。最後看藍色的判斷——PE 要求存在兩個固定的正數 {m`\alpha`}（下界）與 {m`\beta`}（上界），讓每一個窗口最弱的方向至少有 {m`\alpha`}、最強的方向不超過 {m`\beta`}；通過之後窗口往後滑一格再檢查，永遠都要通過。圖上的「滑動窗口相加」就是下面 F-09.9 中間那個
-        {m`\sum`}；藍色菱形就是 F-09.9 的兩個不等號（因為 {m`\lambda(\mathbf S_k)=N_0\lambda(\mathbf R_k)`}，圖上寫成 {m`N_0\lambda_{\min}(\mathbf R_k)\ge\alpha`}）；圖上的 {m`R_k`}、{m`\kappa(R_k)`}、{m`\sigma_i(U_k)`} 就是 F-09.10 的三個量。
+        {m`\sum`}；藍色六角形就是 F-09.9 的兩個不等號（因為 {m`\lambda(\mathbf S_k)=N_0\lambda(\mathbf R_k)`}，圖上寫成 {m`N_0\lambda_{\min}(\mathbf R_k)\ge\alpha`}）；圖上的 {m`R_k`}、{m`\kappa(R_k)`}、{m`\sigma_i(U_k)`} 就是 F-09.10 的三個量。
       </p>
       <p>先用兩個只有 4 筆資料的小窗口感覺一下：</p>
 
@@ -193,7 +193,7 @@ export function PeDefinition() {
           看紅色與綠色兩個方塊：窗口只在 {m`s`} 全同號時退化，但 {m`\rho`} 越接近 1，全同號的機率就越高。
         </Diagram>
         <p>
-          <FigRef id="pm1-degenerate" /> 怎麼看：先看窗口的 {m`\mathbf S_k`}——{m`\pm1`} code 每一筆的 {m`\mathbf u\mathbf u^T`} 都是 {m`\begin{bmatrix}1&s\\s&1\end{bmatrix}`}，所以整個窗口只由 {m`s=+1`} 的個數 {m`N_{+}`} 與 {m`s=-1`} 的個數 {m`N_{-}`}（{m`N_{+}+N_{-}=N_0`}）決定：對角線都是 {m`N_0`}，非對角線是 {m`N_{+}-N_{-}`}，eigenvalues 是 {m`N_0\pm|N_{+}-N_{-}|`}。再看菱形——只有 {m`N_{+}=0`} 或 {m`N_{-}=0`}（{m`s`} 全同號）時 {m`\lambda_{\min}(\mathbf S_k)=N_0-|N_{+}-N_{-}|=2\min(N_{+},N_{-})`} 才是 0，這就是上面的窗口 A；其他窗口至少有 2。圖上紅色方塊的機率就是下面 F-09.11：全為 {m`+1`} 加上全為 {m`-1`}。
+          <FigRef id="pm1-degenerate" /> 怎麼看：先看窗口的 {m`\mathbf S_k`}——{m`\pm1`} code 每一筆的 {m`\mathbf u\mathbf u^T`} 都是 {m`\begin{bmatrix}1&s\\s&1\end{bmatrix}`}，所以整個窗口只由 {m`s=+1`} 的個數 {m`N_{+}`} 與 {m`s=-1`} 的個數 {m`N_{-}`}（{m`N_{+}+N_{-}=N_0`}）決定：對角線都是 {m`N_0`}，非對角線是 {m`N_{+}-N_{-}`}，eigenvalues 是 {m`N_0\pm|N_{+}-N_{-}|`}。再看六角形——只有 {m`N_{+}=0`} 或 {m`N_{-}=0`}（{m`s`} 全同號）時 {m`\lambda_{\min}(\mathbf S_k)=N_0-|N_{+}-N_{-}|=2\min(N_{+},N_{-})`} 才是 0，這就是上面的窗口 A；其他窗口至少有 2。圖上紅色方塊的機率就是下面 F-09.11：全為 {m`+1`} 加上全為 {m`-1`}。
         </p>
         <TexBlock id="F-09.11">{formulaTex('F-09.11')}</TexBlock>
         <div className="table-wrap">

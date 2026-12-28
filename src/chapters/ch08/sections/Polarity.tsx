@@ -162,7 +162,7 @@ export function Polarity() {
       />
       <p className="small">
         {rich(
-          String.raw`讀圖：先看第 1 關的菱形——它問的是本節的 $M=\arcsin(\cos\theta)$ 是不是正的；不過的話（紅色）誤差會單調漂走，而且把學習率 $\mu$ 調小也救不回來，因為 $\mu$ 不會改變 $\cos\theta$ 的符號。再看第 2 關的菱形——它問的是閉迴路 poles（閉迴路轉移函數分母為零的點，§8.2 會定義）是不是都在單位圓內；不過的話是振盪發散，這時調小 $\mu$ 才有用。圖上兩關各自標的頻率軸不同：$\Omega$ 以 comparator sample 計，$\omega$ 以 GMAC block 計。`,
+          String.raw`讀圖：先看第 1 關的六角形——它問的是本節的 $M=\arcsin(\cos\theta)$ 是不是正的；不過的話（紅色）誤差會單調漂走，而且把學習率 $\mu$ 調小也救不回來，因為 $\mu$ 不會改變 $\cos\theta$ 的符號。再看第 2 關的六角形——它問的是閉迴路 poles（閉迴路轉移函數分母為零的點，§8.2 會定義）是不是都在單位圓內；不過的話是振盪發散，這時調小 $\mu$ 才有用。圖上兩關各自標的頻率軸不同：$\Omega$ 以 comparator sample 計，$\omega$ 以 GMAC block 計。`,
         )}
       </p>
 

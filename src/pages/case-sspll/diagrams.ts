@@ -30,12 +30,13 @@ export const MAP_FOCUS: SystemBlock[] = ['pd', 'lf', 'vco', 'div', 'dtc', 'dsm',
 
 /** §0.1 一句話回答：誤差先被主迴路「吃過」才到比較器；regressor 的功率落在 Re H_PD < 0 的頻帶就反號 */
 export const CHART_ANSWER = String.raw`flowchart TB
+%%{init: {"flowchart": {"nodeSpacing": 28, "rankSpacing": 22, "padding": 9}}}%%
   U["注入的誤差 $u[n]$<br/>GOS + PHOS"] --> H["主 PLL 迴路<br/>$H_{PD} = 1/(1 + L)$"]
   H -->|"$e_{PD} = h_{PD} * u$"| CMP["1-bit 比較器<br/>$q = \mathrm{sign}(e_{PD} + v)$"]
   CMP -->|"$q[n] = \pm 1$"| X(("$\times$"))
   R["regressor $r_i[n]$<br/>DTC code、PMUX one-hot"] --> X
   X --> AVG["GMAC：一個 block 的平均<br/>即平均梯度"]
-  AVG --> D{"regressor 的功率主要落在<br/>$\mathrm{Re}\,H_{PD} \lt 0$ 的頻帶？"}
+  AVG --> D{{"regressor 的功率主要落在<br/>$\mathrm{Re}\,H_{PD} \lt 0$ 的頻帶？"}}
   D -- "否" --> GOOD["梯度與誤差同向<br/>LMS 收斂"]
   D -- "是" --> BAD["梯度反向<br/>LMS 把權重推離真值"]
   class H focus
@@ -44,6 +45,7 @@ export const CHART_ANSWER = String.raw`flowchart TB
 
 /** §1 本章路線圖：每一節回答哪一個問題 */
 export const CHART_ROADMAP = String.raw`flowchart TB
+%%{init: {"flowchart": {"nodeSpacing": 28, "rankSpacing": 22, "padding": 9}}}%%
   Q0["問題：GOS、PHOS 的 LMS 為什麼會反號？"] --> S2["§2 架構<br/>誤差從哪裡注入、regressor 長什麼樣"]
   S2 --> S3["§3 誤差 $\to$ PD<br/>$H_{PD} = 1/(1 + L)$"]
   S3 --> S4["§4 LMS 的平均更新<br/>$C$ = regressor 功率 $\times\,\mathrm{Re}\,\Gamma$ 的加權和"]
@@ -70,6 +72,7 @@ export const CHART_ROADMAP = String.raw`flowchart TB
  *     所以節點上寫明它來自累加器（ρ[n] 與 p[n] 的 one-hot）。
  */
 export const SSPLL_CHART = String.raw`flowchart TB
+%%{init: {"flowchart": {"nodeSpacing": 28, "rankSpacing": 22, "padding": 9}}}%%
   ACC["分數累加器<br/>FCW $= N_{int} + \alpha$<br/>$\varphi[n] = \mathrm{frac}(n\alpha)$"] -->|"$\rho[n]$（細部殘差）"| DTC
   ACC -->|"$p[n]$（相位索引）"| PMUX
   REF["4 GHz reference"] --> DTC["input DTC（reference 端）<br/>延遲 $= T_0 -$ 補償量<br/>補償量 $= (1 - a)(1 + w_g)\cdot\rho\Delta$<br/>＋ PHOS 修正"]
@@ -143,11 +146,15 @@ export const CHART_TOY = String.raw`flowchart TB
   class A4 ok
   class B2,B4 warn${STYLE}`
 
+/** 全形空白：加在子圖標題裡，讓從上面進框的線穿過空白處、不劃到字（寫成跳脫字元，eslint 不准原始碼裡直接出現） */
+const WIDE_SPACE = '\u3000'
+
 /** §4.2 真正的校正迴路：快的部分每個 sample n 做一次，慢的部分每個 block k 做一次 */
 export const CHART_LMS_LOOP = String.raw`flowchart TB
+%%{init: {"flowchart": {"nodeSpacing": 28, "rankSpacing": 20, "subGraphTitleMargin": {"top": 2, "bottom": 10}}}}%%
   X["regressor $x_j[n]$<br/>$\rho[n]$ 與 8 個 one-hot"] --> M1(("$\times$"))
   V["雜訊 $v[n]$<br/>標準差 $\sigma_v$"] -- "＋" --> AD(("＋"))
-  subgraph FAST["快：每個 sample $n$（每個 $T_{ref}$ 一拍）"]
+  subgraph FAST["快：逐 sample $n$${WIDE_SPACE}"]
     direction LR
     M1 -->|"$u[n] = \textstyle\sum_j \delta_j\cdot x_j[n]$"| H["$H_{PD}(z)$<br/>主 PLL 迴路"]
     H -- "$+\,e_{PD}[n]$" --> AD
@@ -156,10 +163,9 @@ export const CHART_LMS_LOOP = String.raw`flowchart TB
     GZ["前置濾波 $G(z)$<br/>raw：$G = 1$"] -->|"$r_i[n]$"| M2
   end
   X --> GZ
-  subgraph SLOW["慢：每個 block $k$（$N$ 個 sample）"]
+  subgraph SLOW["慢：每個 block $k$${WIDE_SPACE}${WIDE_SPACE}（$N$ 個 sample）"]
     direction LR
-    AVG["$(1/N)\cdot\textstyle\sum$<br/>一個 block 的平均"] -->|"$G_i[k]$"| MU["$\times\,\mu$"]
-    MU --> ACC["累加<br/>$w_i[k+1] = w_i[k] + \mu\cdot G_i[k]$"]
+    AVG["$(1/N)\cdot\textstyle\sum$<br/>一個 block 的平均"] -->|"$G_i[k]$"| ACC["乘 $\mu$、累加<br/>$w_i[k+1] = w_i[k] + \mu\cdot G_i[k]$"]
   end
   M2 --> AVG
   ACC -->|"9 個權重 $w[k]$"| DEL["$\delta_j[k]$ = 真值 $- w_j[k]$<br/>9 個權重誤差"]
@@ -341,8 +347,9 @@ export const CHART_NEARGRID = String.raw`flowchart TB
  * （截斷和直接算 + 尾項用 g_min 壓住 + Lipschitz 把格點之間接起來），β < β_0 留給慢鋸齒漸近式（近似）。
  */
 export const CHART_GOS_THEOREM = String.raw`flowchart TB
+%%{init: {"flowchart": {"nodeSpacing": 28, "rankSpacing": 22, "padding": 9}}}%%
   Q["猜想（§7.2）：$D = 0$ 時<br/>$C_{GOS}(\beta) \gt 0$ 對所有 $\beta$"] --> SUM["諧波和（F-CS.11）<br/>$C(\beta) = \textstyle\sum_m w_m\, g(\mathrm{frac}(m\beta))$<br/>$w_m = 1/(2\pi^2 m^2)$、$g = \mathrm{Re}\,H_{PD}$"]
-  SUM --> D{"$g(f) \ge 0$ 對所有 $f$ 都成立？"}
+  SUM --> D{{"$g(f) \ge 0$ 對所有 $f$ 都成立？"}}
   D -- "是（L1）" --> ONE["每一項 $\ge 0$、$m = 1$ 項 $\gt 0$<br/>$\Rightarrow C \gt 0$：一行證完"]
   D -- "否（L2、L3：$0 \lt f \lt f_{inv}$ 為負）" --> CERT["電腦輔助證書<br/>（$\beta \ge \beta_0$）"]
   CERT --> P1["截斷和 $C_M(\beta_i)$<br/>前 $M$ 項直接算"]
@@ -446,14 +453,15 @@ export const CHART_LARGE_SIGNAL = String.raw`flowchart TB
 
 /** §10b 四種 code source：隨機化加在哪裡（量化器前、三級累加器、PMUX 指標後），每一種都保持 P + c = Φ + 常數 */
 export const CHART_CODE_SOURCES = String.raw`flowchart TB
+%%{init: {"flowchart": {"nodeSpacing": 18, "rankSpacing": 22, "padding": 9, "subGraphTitleMargin": {"top": 2, "bottom": 10}}}}%%
   subgraph A1["acc1：一階累加器"]
     A["$\Phi = 8 n \alpha$"] --> AQ["$P = \lfloor\Phi\rfloor$<br/>$c = \rho \in [0, 1)$"]
   end
   subgraph DQ["dq：量化器前加 dither"]
-    D["$\Phi + u$，$u \sim U[0, 1)$"] --> DQQ["$P = \lfloor\Phi + u\rfloor$<br/>$c = \rho + 1 - b \in (0, 2)$"]
+    D["$\Phi + u$<br/>$u \sim U[0, 1)$"] --> DQQ["$P = \lfloor\Phi + u\rfloor$<br/>$c = \rho + 1 - b \in (0, 2)$"]
   end
   subgraph MA["MASH 1-1-1：整形的餘數"]
-    M["三級累加器<br/>$y = \alpha + (1 - z^{-1})^3 e_3$"] --> MQ["$P = \Phi - r$，$r = (1 - z^{-1})^2 e_3$<br/>$c = r + 2 \in (0, 4)$"]
+    M["三級累加器<br/>$y = \alpha + (1 - z^{-1})^3 e_3$"] --> MQ["$P = \Phi - r$<br/>$r = (1 - z^{-1})^2 e_3$<br/>$c = r + 2 \in (0, 4)$"]
   end
   subgraph RO["rotM：PMUX 指標後加隨機數"]
     R["$m \sim U\{0..M-1\}$"] --> RQ["$P' = P + m$<br/>$c = \rho - m + M - 1 \in (0, M)$"]
@@ -466,6 +474,7 @@ export const CHART_CODE_SOURCES = String.raw`flowchart TB
 
 /** §10b 頻譜路徑：code source → 模態 regressor 的載波與散開 → 反號帶 → GMAC 的 κ → 判定 */
 export const CHART_CODE_PATH = String.raw`flowchart TB
+%%{init: {"flowchart": {"nodeSpacing": 28, "rankSpacing": 22, "padding": 9}}}%%
   SRC["code source（每拍）<br/>acc1、dq、MASH、rotM"] --> SPLIT["分配 $P[n] + c[n] = \Phi[n] +$ 常數"]
   SPLIT -->|"$p[n] = P \bmod 8$"| PM["PMUX one-hot：模態 $m$ 的 regressor<br/>$z_m = e^{j 2\pi m P/8} = e^{j 2\pi m \alpha n}\, e^{-j\theta_m \tilde c}$"]
   SPLIT -->|"$c[n]$"| DTC["DTC code：GOS 的 regressor $x_0 = c$<br/>$C_{GOS} = \textstyle\sum_k h_{PD}[k]\,\tilde R_c[k]$"]
@@ -606,6 +615,7 @@ export const CHART_SIM_LOOP = String.raw`flowchart TB
 
 /** §15.2 一個頻道要不要列入 keep-out（給 raw／ac regressor 用） */
 export const CHART_KEEPOUT = String.raw`flowchart TB
+%%{init: {"flowchart": {"nodeSpacing": 28, "rankSpacing": 22, "padding": 9}}}%%
   A["頻道 $\alpha$<br/>$f_{rot} = \min(\alpha, 1 - \alpha)\cdot f_{ref}$，$\beta = \mathrm{frac}(8\alpha)$"] --> R{{"regressor 是 1diff（$D = 0$、$\min g \ge 0$）<br/>或 filtered-x（模型相位差 $\le 90^\circ$）？"}}
   R -- "是" --> FREE["不需要 keep-out<br/>線性與大訊號都沒有反號"]
   R -- "否：raw 或 ac" --> B{{"① $f_{rot}$ 在 mode-1 可能反號的帶內？<br/>$W_1\cdot h(f_{rot}) + (1 - W_1)\cdot\min h \lt 0$<br/>各 PVT 角落取聯集，下緣從 0 MHz 算起"}}
@@ -637,6 +647,7 @@ export const CHART_HANDCALC = String.raw`flowchart LR
  * GOS 殘差是鋸齒的諧波；全部乘上藍色的 |T(f)|（主迴路的低通，帶緣有 peaking）變成輸出相位，再換成 spur [dBc] 與積分 jitter。
  */
 export const CHART_OUTPUT_SPUR = String.raw`flowchart TB
+%%{init: {"flowchart": {"nodeSpacing": 28, "rankSpacing": 26, "padding": 9}}}%%
   D["凍結後的 PHOS 殘差<br/>$\delta_k = \varepsilon_k - w_k$，$k = 0..7$"] --> DFT["8 點 DFT<br/>$\hat\delta_m = \tfrac{1}{8}\textstyle\sum_k \delta_k e^{-j2\pi mk/8}$"]
   DFT --> M1["mode 1（與 mode 7 共軛）<br/>線 $\ell \equiv \pm 1$：頻率 $\mathrm{frac}(\ell\alpha)\,f_{ref}$<br/>peak $2\lvert\hat\delta_1\rvert\sqrt{w_\ell}$（基波 $\ell = 1$ 占 95%）"]
   DFT --> M2["mode 2、3、4<br/>線 $\ell \equiv \pm m$，同樣的 $\sqrt{w_\ell}$"]
@@ -708,7 +719,7 @@ export const DIAGRAMS: DiagramDef[] = [
   { id: 'injection', section: '§2', kind: 'path', chart: CHART_INJECTION, caption: '兩個誤差的注入點：GOS 從 reference 端的 DTC 進來、PHOS 從 feedback 端的 PMUX 進來，在比較點（PD 的輸入端）加成 $u[n]$；PD 的輸出是它通過藍色的 $H_{PD}$ 之後的 $e_{PD}[n]$，比較器取的就是這個輸出。這張圖畫的是理想模型（只留一階）。' },
   { id: 'hpd-loop', section: '§3', kind: 'loop', chart: CHART_HPD_LOOP, caption: '主迴路的回授：藍色的圓是 PD，做 $e_{PD}=u-y$，外框是開迴路增益 $L(z)$。比較器取的是 PD 的輸出 $e_{PD}$（和送進 loop filter 的是同一個訊號），不是 $u$ 本身。' },
   { id: 'toy', section: '§4.1', kind: 'compare', chart: CHART_TOY, caption: '玩具模型 $e=g\\,(a-w)\\,x$ 的兩種情況：唯一的差別是紅色那一格把誤差乘上負數，之後每一步的 $q$ 都指向錯的方向。' },
-  { id: 'lms-loop', section: '§4.2', kind: 'loop', chart: CHART_LMS_LOOP, caption: String.raw`真正的校正迴路：標著「快」的框每個 sample 做一次（誤差 → $H_{PD}$ → 比較器 → 乘上 regressor），標著「慢」的框每個 block 做一次（平均、乘 $\mu$、累加）。藍色是決定符號的兩個方塊：$H_{PD}$ 與 $G$。` },
+  { id: 'lms-loop', section: '§4.2', kind: 'loop', chart: CHART_LMS_LOOP, caption: String.raw`真正的校正迴路：標著「快」的框每個 sample $n$ 做一次，也就是每個 $T_{ref}$ 一拍（誤差 → $H_{PD}$ → 比較器 → 乘上 regressor），標著「慢」的框每個 block 做一次（平均、乘 $\mu$、累加）。藍色是決定符號的兩個方塊：$H_{PD}$ 與 $G$。` },
   { id: 'mean-loop', section: '§4.2', kind: 'loop', chart: CHART_MEAN_LOOP, caption: '取平均並線性化之後的等效迴路（block rate）：一個延遲、一個矩陣 $C$、兩個增益。收不收斂只看 $C$ 的特徵值的實部。' },
   { id: 'spectral', section: '§4.3', kind: 'model', chart: CHART_SPECTRAL, caption: String.raw`頻域的看法：誤差那一條乘上 $H_{PD}$、regressor 那一條乘上 $G$，相關之後每條譜線留下「功率 $\times\,\Gamma_{\rm eff}$」。` },
   { id: 'identity', section: '§5.1', kind: 'flow', chart: CHART_IDENTITY, caption: String.raw`反號恆等式的讀法：只要問一句「$\mathrm{Re}\,L$ 有沒有小於 $-1$」；答案是「是」的頻率一定在閉迴路的 peaking 區。` },

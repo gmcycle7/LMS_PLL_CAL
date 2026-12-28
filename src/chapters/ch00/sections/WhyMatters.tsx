@@ -132,11 +132,11 @@ export function WhyMattersSection() {
       <ChapterDiagram name="CHART_PLL_LOOP">
         <p>
           先看「主 PLL 路徑」那一框：參考時脈先進 DTC，DTC 依 <Tex>{'w\\cdot x'}</Tex> 把 reference edge 提前（補償量 <Tex>{'w\\,x[n]'}</Tex>，從基準延遲 <Tex>{'T_0'}</Tex> 往回扣）；PD 比較延遲後的 reference edge
-          與 divider 回授來的 feedback edge，輸出誤差 <Tex>{'e[n]'}</Tex>（就是上一張圖的輸出），一路送進 loop filter 與 VCO，VCO 再經 divider 回到 PD。DTC 不在回授路徑上，回授路徑上只有 divider：DSM 的 carry 控制 divider，餘數 <Tex>{'x[n]'}</Tex> 乘上 <Tex>{'w'}</Tex> 之後控制 DTC。再看「LMS 校正迴路」那一框的藍色三格：比較器的輸入是 PD 的輸出 <Tex>{'e[n]'}</Tex>——就是送進 loop filter 的同一個訊號（圖上 PD 右側有兩條 <Tex>{'e[n]'}</Tex> 的出線，一條去 loop filter、一條去比較器）；比較器只留下正負號，記為 <Tex>{'q_n=\\mathrm{sign}(e_n)'}</Tex>（<Tex>{'+1'}</Tex> 或{' '}
-          <Tex>{'-1'}</Tex>）；GMAC 把 <Tex>{'N'}</Tex> 筆 <Tex>{'q_nx_n'}</Tex> 取平均，記為 <Tex>{'G_k'}</Tex>（另一個輸入是同一個 code <Tex>{'x[n]'}</Tex>）；最後每 <Tex>{'N'}</Tex> 筆更新一次 <Tex>{'w'}</Tex>。最後看從下方繞回來的那條線：校正迴路把 <Tex>{'w'}</Tex> 交回 DTC——這就是「預測 → 比較 → 修正」那一圈。
+          與 divider 回授來的 feedback edge，輸出誤差 <Tex>{'e[n]'}</Tex>（就是上一張圖的輸出），一路送進 loop filter 與 VCO，VCO 再經 divider 回到 PD。DTC 不在回授路徑上，回授路徑上只有 divider：DSM 的 carry 控制 divider，餘數 <Tex>{'x[n]'}</Tex> 乘上 <Tex>{'w'}</Tex> 之後控制 DTC。再看「LMS 校正迴路」那一框的藍色三格：比較器的輸入是 PD 的輸出 <Tex>{'e[n]'}</Tex>——就是送進 loop filter 的同一個訊號（圖上 PD 下側有兩條 <Tex>{'e[n]'}</Tex> 的出線，一條去 loop filter、一條去比較器）；比較器只留下正負號，記為 <Tex>{'q_n=\\mathrm{sign}(e_n)'}</Tex>（<Tex>{'+1'}</Tex> 或{' '}
+          <Tex>{'-1'}</Tex>）；GMAC 把 <Tex>{'N'}</Tex> 筆 <Tex>{'q_nx_n'}</Tex> 取平均，記為 <Tex>{'G_k'}</Tex>（另一個輸入是同一個 code <Tex>{'x[n]'}</Tex>）；最後每 <Tex>{'N'}</Tex> 筆更新一次 <Tex>{'w'}</Tex>。最後看從左下的藍色方塊出發、沿右側往上繞回來的那條線：校正迴路把 <Tex>{'w'}</Tex> 交回 DTC——這就是「預測 → 比較 → 修正」那一圈。
         </p>
         <p>
-          圖上有兩個圓角的小標籤，它們不是新的方塊，而是「同名的訊號就是同一條線」的接線標籤（為了不讓長線互相交叉）：「carry（來自 DSM）」就是左下角 DSM 累加器的進位輸出，接到 divider；「<Tex>{'x[n]'}</Tex>（同一個 code）」就是 DSM 累加器送給 DTC 的那個餘數 <Tex>{'x[n]'}</Tex>，同時接到 GMAC。
+          圖上有兩個圓角的小標籤，它們不是新的方塊，而是「同名的訊號就是同一條線」的接線標籤（為了不讓長線互相交叉）：「carry（來自 DSM）」就是右上角那格 DSM 累加器的進位輸出，接到 divider；「<Tex>{'x[n]'}</Tex>（同一個 code）」就是 DSM 累加器送給 DTC 的那個餘數 <Tex>{'x[n]'}</Tex>，同時接到 GMAC。
         </p>
         <p>
           注意圖上有兩種索引：<Tex>{'[n]'}</Tex> 是每一筆取樣（sample），<Tex>{'[k]'}</Tex> 是每 <Tex>{'N'}</Tex> 筆組成的一個 block——<Tex>{'x[n],\\ e[n],\\ q[n]'}</Tex> 每筆都在變，
