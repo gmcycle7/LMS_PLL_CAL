@@ -367,8 +367,8 @@ npm run dev          # 另一個終端機；預設 http://localhost:5173（腳�
 | 腳本 | 用途 | 旗標（括號內是預設值） |
 |---|---|---|
 | `screenshots.mjs` | 截圖，PNG 用來**親眼看**：文字有沒有被切掉或重疊、連線有沒有不必要的交叉、淺深色主題、手機版 | `--base`（`http://localhost:5173`）、`--out`（`outputs/shots`）、`--routes`（`/`）、`--theme light,dark`（`light`）、`--viewport desktop,mobile,wide,xwide`（`desktop`；`xwide` = 1720×950，頁內目錄才會變成右側欄）、`--mode beginner\|engineer\|research`（`engineer`）、`--shots`（`top`）、`--only 3,7`（序號從 1 起算，與 diagram-audit 相同）、`--chrome` |
-| `diagram-audit.mjs` | 量每張方塊圖的自然寬×高、縮放倍率、超出版面的寬度；標出畫不出來（ERROR）與 `Unsupported markdown` | `--base`、`--routes`、`--viewport desktop\|mobile`（`desktop`）、`--mode`（`research`）、`--json <檔>`、`--chrome`、`--strict`（有超出、ERROR、UNSUPPORTED，或畫出來高於 `--max-height`（900）、縮放小於 `--min-scale`（0.8）的圖就以結束碼 1 結束）、`--chrome`（Chrome 執行檔）|
-| `scroll-audit.mjs` | 找出所有真的會出現捲軸的區塊並分類（見下） | `--base`、`--routes`、`--viewport desktop\|mobile`（`desktop`）、`--mode`（`research`）、`--formulas`（另外列出比欄位寬的獨立公式）、`--json <檔>`、`--chrome`、`--strict`（有 DIAGRAM／TINY／VERT，或加了 `--formulas` 時桌機上有過寬的公式，就以結束碼 1 結束）、`--chrome`|
+| `diagram-audit.mjs` | 量每張方塊圖的自然寬×高、縮放倍率、超出版面的寬度；標出畫不出來（ERROR）與 `Unsupported markdown` | `--base`、`--routes`、`--viewport desktop\|mobile`（`desktop`）、`--mode`（`research`）、`--json <檔>`、`--chrome`、`--strict`（有超出、ERROR、UNSUPPORTED，或畫出來高於 `--max-height`（900）、縮放小於 `--min-scale`（0.8）的圖就以結束碼 1 結束） |
+| `scroll-audit.mjs` | 找出所有真的會出現捲軸的區塊並分類（見下） | `--base`、`--routes`、`--viewport desktop\|mobile`（`desktop`）、`--mode`（`research`）、`--formulas`（另外列出比欄位寬的獨立公式）、`--json <檔>`、`--chrome`、`--strict`（有 DIAGRAM／TINY／VERT，或加了 `--formulas` 時桌機上有過寬的公式，就以結束碼 1 結束） |
 | `reading-time.mjs` | 量每章在三種學習模式下看得到的內容量（中文字數、獨立公式、圖、實驗），算閱讀時間並印出可貼回 `chapterMeta.ts` 的 `reading` 物件（§1.4） | `--base`（`http://localhost:5173`）、`--routes`（全部 17 個章節頁）、`--modes beginner,engineer,research`（三種）、`--out`（`outputs/reading-time.json`）、`--chrome` |
 | `dom-eval.mjs` | 開一頁、等方塊圖畫完，在頁面裡執行一段 JS 並印出回傳值（量元素數量、文字、尺寸） | `node scripts/dom-eval.mjs <網址> '<JS 函式主體>' [mobile]`；網址要含 hash（`http://localhost:5173/#/ch/05`），**要 `return` 結果**（內容會包在 `async` 函式裡），不設定學習模式 |
 
@@ -420,7 +420,7 @@ node scripts/dom-eval.mjs 'http://localhost:5173/#/ch/05' 'return document.query
 - 預算（`BUDGETS`）：plotly 1,530,000 B、最大的非 plotly chunk 880,000 B（實測 798,135 B，`page-case-sspll`）、所有 JS 總和 18,800,000 B（實測 17,895,945 B；用實測 +5%，因為 +10% 會比舊的 19,400,000 B 還寬）。預算只往下調，要調高在 PR 說明理由。
 - **Mermaid 只打包白名單裡的圖型**：`src/components/mermaidDiagrams.ts` 的 `MERMAID_BUNDLED`（`flowchart`（含 `graph`）、`sequence`、`state`、`pie`）。要用新的圖型（例如 `gantt`），先把它的 id 加進這個常數，再重新 build、看 `check-bundle-size` 的結果；忘了加的話，dev server、測試與部署後的網站都會在那張圖的位置顯示「這個圖型沒有打包進本站：gantt…」，`mermaidDiagrams.test.ts` 的全站掃描也會失敗。升級 mermaid 之後先跑 `npx vitest run src/components/mermaidDiagrams.test.ts --project node`（對照表要涵蓋新版的每一個動態 import）再 build（白名單的模組改名時 build 會失敗並指出要改哪裡）。
 - **大型 JSON 不要在頁面模組裡靜態 import**：案例頁的 `pred_vs_sim`、`ditherNumbers`、`sim_dither_extract` 走 `case-sspll/lazyData.ts`，讀它們的區塊包在 `CaseDataGate` 裡（用法見 `docs/dev/infra-api.md`「Mermaid 圖型白名單、案例頁的延後資料」）。
-- **量案例頁時要先讓資料到齊**：第一次載入時 §7 以後讀資料的節是佔位，`diagram-audit.mjs` 一開始就把圖的清單取好，直接給 `--routes /case/sspll` 只會量到 42 張裡的 23 張。改給深連結 `--routes '/case/sspll?a=symbols'`（深連結會立刻載入全部資料），並核對輸出的張數是 42；自己寫的腳本可以先 `window.dispatchEvent(new Event('beforeprint'))`，再等 `[data-deferred]` 從頁面上消失。
+- **量案例頁時要先讓資料到齊**：第一次載入時 §7 以後讀資料的節是佔位。三支審查腳本會先送 `beforeprint` 並等 `[data-deferred]` 從頁面上消失（核對：`/case/sspll` 要量到 42 張圖）；自己寫的腳本要照做。
 
 ### CI 怎麼跑測試（`.github/workflows/`；2026-10-19）
 
