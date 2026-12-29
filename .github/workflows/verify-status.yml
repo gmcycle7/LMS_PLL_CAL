@@ -1,11 +1,14 @@
 name: Verification snapshot
 
-# 每週重跑一次完整的 `npm run verify`（Vitest 全部測試 + pytest golden），再和已提交的
+# 每週重跑一次完整的驗證（Vitest 全部測試 + pytest golden），再和已提交的
 # src/data/verification-status.json 比對。網站上的「verified」徽章讀的就是這份快照，
 # 如果程式或測試改了卻忘了重跑 verify，這個 workflow 會失敗並列出差異。
 #
-# - 不在 PR 上跑：完整的 Vitest（含 jsdom 整章 smoke test）在 GitHub runner 上要 10–20 分鐘，
-#   逾時設定又長，見 ci.yml 檔頭的說明。
+# - 分組平行跑，最後合併報告：node project 一組、jsdom project 四個 shard、pytest 一組，
+#   compare job 收齊後用 `verify.mjs --no-run --expect-reports=5` 判定（少一份報告就失敗，不會默默少算）。
+#   原本是一台 runner 用 8 個 worker 跑全部：4 vCPU 不夠，整章測試逾時，2026-10-19 到 2026-12-28 每週都失敗。
+#   調整 shard 數時，matrix.part、env.SHARDS 與 --expect-reports（shard 數 + 1）要一起改。
+# - 不在 PR 上跑，見 ci.yml 檔頭的說明。
 # - 失敗不影響部署（部署只等 ci.yml）。修法：本機 `npm run verify`、檢查 diff、提交快照；
 #   或下載這次執行附上的 verification-status artifact，覆蓋 src/data/verification-status.json 後提交。
 # - 排程只會在預設分支上跑；公開 repo 超過 60 天沒有任何活動時 GitHub 會自動停用排程，需手動重新啟用。
@@ -21,27 +24,83 @@ concurrency:
   group: verify-status
   cancel-in-progress: true
 
+env:
+  NODE_VERSION: 22
+  PYTHON_VERSION: '3.12'
+  SHARDS: 4
+
 jobs:
-  verify:
+  vitest:
+    name: vitest (${{ matrix.part }})
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [node, jsdom-1, jsdom-2, jsdom-3, jsdom-4]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: ${{ env.NODE_VERSION }}
           cache: npm
+      - run: npm ci
+      - name: Vitest (${{ matrix.part }})
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          if [ "$PART" = node ]; then sel="--project node"; else sel="--project jsdom --shard=${PART#jsdom-}/$SHARDS"; fi
+          npx vitest run $sel --maxWorkers=2 --reporter=default --reporter=json --outputFile.json="outputs/vitest-results.$PART.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: report-vitest-${{ matrix.part }}
+          path: outputs/vitest-results.${{ matrix.part }}.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  pytest:
+    name: pytest (golden)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
           cache-dependency-path: golden/requirements.txt
-      - run: npm ci
       - run: pip install -r golden/requirements.txt
+      - run: mkdir -p outputs && python3 -m pytest golden -q --junitxml=outputs/pytest-results.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: report-pytest
+          path: outputs/pytest-results.xml
+          if-no-files-found: ignore
+          retention-days: 14
+
+  compare:
+    name: merge reports and compare
+    needs: [vitest, pytest]
+    # 前面的 job 失敗時仍要跑：合併後的摘要會列出是哪些測試失敗、哪一份報告沒有收到
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: report-*
+          path: outputs
+          merge-multiple: true
       - name: Keep the committed snapshot for comparison
         run: cp src/data/verification-status.json "$RUNNER_TEMP/verification-status.committed.json"
-      - name: Re-run the full verification
-        run: node scripts/verify.mjs --strict
+      - name: Merge the reports and decide each T-id
+        run: node scripts/verify.mjs --no-run --strict --expect-reports=5
       - name: Upload the regenerated snapshot
         if: always()
         uses: actions/upload-artifact@v4

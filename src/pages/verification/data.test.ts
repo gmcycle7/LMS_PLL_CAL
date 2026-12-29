@@ -204,8 +204,9 @@ describe('verification：勘誤工具', () => {
 
   it('技術審查 R05：E01 的原文（歷史紀錄）仍寫「由 E[x·sign(e)]=0 決定」，卡片用 addendum 說明無雜訊、離散 code 時是變號點而不是根；errata.json 與 docs/validation.md 的原文一致', () => {
     const e = erratumById('E01')!
-    expect(e.problem).toContain('無雜訊時 Sign-LMS 的固定點由 E[x·sign(e)]=0 決定')
-    expect(read('docs/validation.md')).toContain(e.problem)
+    // errata.json 的數學已改成 $…$ LaTeX，docs/validation.md 仍是 Unicode 原文：逐欄的中文敘述與數字是否一致由 src/data/errataText.test.ts 比對
+    expect(e.problem).toContain(String.raw`無雜訊時 Sign-LMS 的固定點由 $E[x\cdot \operatorname{sign}(e)]=0$ 決定`)
+    expect(read('docs/validation.md')).toContain('無雜訊時 Sign-LMS 的固定點由 E[x·sign(e)]=0 決定')
     const m = ERRATA_MATH.E01
     expect(m.fix).toContain(String.raw`\text{由正變負（跳過 }0\text{）}`)
     expect(m.addendum).toBeDefined()
@@ -214,7 +215,7 @@ describe('verification：勘誤工具', () => {
     const G10 = (w10: number) => [-2, -1, 0, 1, 2].reduce((acc, x) => acc + x * Math.sign((10 - w10) * x + x ** 3), 0) / 5
     expect(G10(13)).toBeCloseTo(0.4, 12)
     expect(G10(15)).toBeCloseTo(-1.2, 12)
-    expect(e.evidence).toContain('w∈(1.1,1.4) 時 G=+0.4，w>1.4 時 G=-1.2')
+    expect(e.evidence).toContain(String.raw`$w\in(1.1,1.4)$ 時 $G=+0.4$，$w>1.4$ 時 $G=-1.2$`)
     // 只有需要的勘誤才有 addendum（目前只有 E01）
     expect(Object.entries(ERRATA_MATH).filter(([, x]) => x.addendum !== undefined).map(([eid]) => eid)).toEqual(['E01'])
   })

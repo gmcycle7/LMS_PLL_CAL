@@ -107,8 +107,8 @@ const stripMath = (line: string) => line.replace(MATH, '')
 const textOf = (line: string) => line.split(MATH).filter((_, i) => i % 2 === 0)
 /** 一行標籤裡所有公式（不含 `$`） */
 const mathOf = (line: string) => [...line.matchAll(MATH)].map((m) => m[1])
-/** 原始碼裡所有雙引號標籤（節點、連線、子圖標題）；第一行是 init directive，不算 */
-const quotedLabels = (chart: string) => [...chart.split('\n').slice(1).join('\n').matchAll(/"([^"\n]*)"/g)].map((m) => m[1])
+/** 原始碼裡所有雙引號標籤（節點、連線、子圖標題）；第二行是 init directive，不算 */
+const quotedLabels = (chart: string) => [...chart.split('\n').slice(2).join('\n').matchAll(/"([^"\n]*)"/g)].map((m) => m[1])
 /** 子圖標題：`subgraph ID["標題"]`（不在 flowDb 的 vertices 裡） */
 const subgraphTitles = (chart: string) => [...chart.matchAll(/^\s*subgraph\s+\w+\["([^"\n]*)"\]/gm)].map((m) => m[1])
 /** 進入加法點的線上寫的正負號：公式開頭的 `$+` / `$-`（或全形「＋」） */
@@ -126,10 +126,17 @@ describe('Ch03 方塊圖：Mermaid 原始碼（真正的 mermaid parser）', () 
     expect(() => figNo('flowchart LR\n  A --> B')).toThrow(/沒有登錄/)
     for (const d of DIAGRAMS) {
       expect(d.shows.length, d.name).toBeGreaterThan(5)
-      // 第一行是共用的版面設定（init directive），第二行才是圖的種類與方向
+      // 第一行是圖的種類與方向，第二行是共用的版面設定（init directive）
       const [first, second] = d.chart.split('\n')
-      expect(first, d.name).toBe('%%{init: {"flowchart": {"nodeSpacing": 34, "rankSpacing": 38}}}%%')
-      expect(second, d.name).toMatch(/^flowchart (LR|TB|TD)$/)
+      // 圖 3-21 層數多（9 層、每條線都有標籤），間距另外收緊（28 / 22），高度才壓在 900px 以內
+      expect(second, d.name).toBe(
+        d.name === 'CHART_PLL_MAPPING'
+          ? '%%{init: {"flowchart": {"nodeSpacing": 28, "rankSpacing": 22}}}%%'
+          : d.name === 'CHART_ERROR_RECURSION'
+            ? '%%{init: {"flowchart": {"nodeSpacing": 34, "rankSpacing": 38, "subGraphTitleMargin": {"top": 2, "bottom": 10}}}}%%'
+            : '%%{init: {"flowchart": {"nodeSpacing": 34, "rankSpacing": 38}}}%%',
+      )
+      expect(first, d.name).toMatch(/^flowchart (LR|TB|TD)$/)
     }
   })
 
@@ -271,7 +278,7 @@ describe('Ch03 方塊圖：內容與本章公式、模型一致', () => {
     expect(await edgeText(CHART_ERROR_RECURSION, 'P2', 'Z2')).toBe(String.raw`$\delta[n+1] = p \cdot \delta[n]$`)
     expect(CHART_ERROR_RECURSION).toContain(String.raw`$p = 1 - \mu x^2$`)
     // 兩個框的標題（子圖標題只寫文字）；「每一步修掉 μx²·δ[n]」的式子就是上面那條減號線，增益 p 在合併之後的方塊裡
-    expect(subgraphTitles(CHART_ERROR_RECURSION)).toEqual(['合併之後：繞一圈就乘一次增益', '展開來看：每一步修掉誤差的一部分'])
+    expect(subgraphTitles(CHART_ERROR_RECURSION)).toEqual(['合併之後：繞一圈就乘一次增益', '展開來看：每步修一部分誤差'])
     expect(await nodeText(CHART_ERROR_RECURSION, 'G1')).toBe(String.raw`$\times\, \mu x^2$`)
     expect(await nodeText(CHART_ERROR_RECURSION, 'P2')).toBe(String.raw`$\times\, p$<br/>$p = 1 - \mu x^2$`)
     // 兩種畫法數值相同：δ − μx²δ = (1 − μx²)δ；x = 2、μ = 0.1 → p = 0.6
@@ -525,8 +532,8 @@ describe('Ch03 方塊圖：為了桌機版面（不橫向捲動）重新排過�
   async function edgeList(chart: string): Promise<string[]> {
     return (await flowDb(chart)).getEdges().map((e) => `${e.start}>${e.end}`).sort()
   }
-  /** 第一行（init）之後的方向宣告 */
-  const direction = (chart: string) => chart.split('\n')[1]
+  /** 第一行的方向宣告 */
+  const direction = (chart: string) => chart.split('\n')[0]
   /** 子圖在原始碼裡的宣告順序（互不相連的子圖，Mermaid 會依相反順序由上往下／由左往右排） */
   const subgraphOrder = (chart: string) => [...chart.matchAll(/^\s*subgraph\s+(\w+)\[/gm)].map((m) => m[1])
 
@@ -569,7 +576,7 @@ describe('Ch03 方塊圖：為了桌機版面（不橫向捲動）重新排過�
     expect(edges.filter((e) => e.endsWith('>DIV')).sort()).toEqual(['LF>DIV', 'X>DIV'])
     expect(edges.filter((e) => e.startsWith('LF>'))).toEqual(['LF>DIV'])
     expect(await nodeText(CHART_PLL_MAPPING, 'LF')).toBe(String.raw`Loop filter → VCO／DCO<br/>（主迴路，本章不展開）`)
-    expect(await edgeText(CHART_PLL_MAPPING, 'LF', 'DIV')).toBe(String.raw`VCO 輸出<br/>（回授）`)
+    expect(await edgeText(CHART_PLL_MAPPING, 'LF', 'DIV')).toBe('VCO 輸出（回授）')
     expect(await edgeText(CHART_PLL_MAPPING, 'X', 'DIV')).toBe(String.raw`carry 控制除數<br/>餘數 $x[i]$ 留在<br/>feedback edge 上`)
     // PD 的三個輸入：經過 DTC 的 reference edge、divider 的 feedback edge、雜訊；沒有別的東西直接進 PD
     expect(edges.filter((e) => e.endsWith('>PD')).sort()).toEqual(['DIV>PD', 'DTC>PD', 'V>PD'])
@@ -594,7 +601,7 @@ describe('Ch03 方塊圖：為了桌機版面（不橫向捲動）重新排過�
     expect(await nodeText(CHART_PLL_MAPPING, 'W')).toBe(String.raw`Gain correction<br/>$\times\, w[k]$`)
     expect(await nodeText(CHART_PLL_MAPPING, 'REF')).toBe('Reference clock')
     // 褐色那一格（LMS 這一支上 comparator 的位置）：本章拿掉的三件事
-    expect(await nodeText(CHART_PLL_MAPPING, 'IDEAL')).toBe(String.raw`本章的理想化（L0）<br/>error path $= 1$、沒有延遲<br/>comparator 換成<br/>線性（多 bit）`)
+    expect(await nodeText(CHART_PLL_MAPPING, 'IDEAL')).toBe(String.raw`本章的理想化（L0）<br/>error path $= 1$、沒有延遲<br/>comparator 換成線性（多 bit）`)
     // 圖上不再有「DTC 實際補掉的量」（DTC 不是被動的減數，它是 reference 端的延遲線，只能從 T₀ 往回扣）或 divider 側的 DTC；
     // DTC 不能產生負的延遲，線上寫的是「少延遲」（相對基準延遲 T₀），不是沒有前提的「提前」
     expect(CHART_PLL_MAPPING).not.toContain('DTC 實際補掉')

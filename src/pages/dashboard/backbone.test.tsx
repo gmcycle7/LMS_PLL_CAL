@@ -161,6 +161,23 @@ describe('DashboardPage Beginner：骨幹路線卡', () => {
     expect(ch14.every((li) => li.querySelector('.dash-bb-quiz') === null)).toBe(true)
   })
 
+  it('章節卡（Engineer）與章節表（Beginner）：思考題進度「思考題 已答/題數（答對 n）」只在有作答的章顯示', () => {
+    localStorage.setItem('lmspll.quizset.ch00', JSON.stringify(['q1', 'q2']))
+    localStorage.setItem('lmspll.quiz.ch00.q1', JSON.stringify({ picked: 0, correct: true, at: 1 }))
+    localStorage.setItem('lmspll.quizset.ch01', JSON.stringify(['a']))
+    localStorage.setItem('lmspll.quiz.ch01.a', JSON.stringify({ picked: null, correct: null, at: 1 }))
+    localStorage.setItem('lmspll.quizset.ch02', JSON.stringify(['x', 'y', 'z'])) // 有題目、沒有作答：不顯示
+    for (const mode of ['engineer', 'beginner'] as const) {
+      const { container, unmount } = renderPage(mode)
+      const shown = Array.from(container.querySelectorAll('#dash-chapters .dash-ch-quiz'), (el) => [el.getAttribute('data-page'), el.textContent])
+      expect(shown, mode).toEqual([
+        ['ch00', '思考題 1/2（答對 1）'],
+        ['ch01', '思考題 1/1'],
+      ])
+      unmount()
+    }
+  })
+
   it('章節表（Beginner）與章節卡片（Engineer）都列三種模式的閱讀時間，目前模式加粗；Engineer／Research 沒有骨幹卡', () => {
     const a = renderPage('beginner')
     const table = a.container.querySelector('#dash-chapters table') as HTMLElement

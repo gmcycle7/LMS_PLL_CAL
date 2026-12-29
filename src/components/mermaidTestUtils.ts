@@ -9,6 +9,7 @@
  */
 import mermaid from 'mermaid'
 import { sanitizeMermaidSource } from './mermaidSource'
+import { unbundledMermaidDiagram, unbundledMermaidMessage } from './mermaidDiagrams'
 
 /** jsdom 沒有 SVG 排版：給 Mermaid 一個「字數 × 固定寬度」的 getBBox，讓 layout 與標籤處理能跑完。 */
 export function installMermaidSvgShim(): void {
@@ -25,9 +26,13 @@ let counter = 0
 
 /** 以與網站相同的前處理（sanitizeMermaidSource）真的 render 一次；回傳 SVG 與圖上的文字。 */
 export async function renderMermaidForTest(chart: string): Promise<{ svg: string; text: string; nodeCount: number; mathCount: number; plainText: string }> {
+  const source = sanitizeMermaidSource(chart)
+  // 與網站相同：白名單外的圖型（gantt、mindmap…）沒有打包進 build，這裡也直接失敗（src/components/mermaidDiagrams.ts）
+  const unbundled = unbundledMermaidDiagram(source)
+  if (unbundled) throw new Error(unbundledMermaidMessage(unbundled.id))
   // 與網站相同：forceLegacyMathML 讓標籤裡的 `$...$`／`$$...$$` 以 KaTeX 排版；TeX 語法錯誤會讓 render 直接丟出例外
   mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', suppressErrorRendering: true, forceLegacyMathML: true })
-  const { svg } = await mermaid.render(`mt-${++counter}`, sanitizeMermaidSource(chart))
+  const { svg } = await mermaid.render(`mt-${++counter}`, source)
   const host = document.createElement('div')
   host.innerHTML = svg
   host.querySelector('style')?.remove()

@@ -88,9 +88,13 @@ export function IntroSection({ afterMap }: { afterMap?: ReactNode } = {}) {
 
       <Section kind="diagram" title="11b.1 INL 校正的模型：補償量從 $T_0$ 往回扣" level={2} id="ch11b-model">
         <p>
-          先看 <FigRef id="inl-model" /> 的 DTC 方塊。全站的接法（<ChRef ch="04">Ch04</ChRef>、docs/assumptions.md §2a）：reference 端的 DTC 只能延遲，從固定的基準延遲 <Tex>{'T_0'}</Tex> 往回扣。Ch11 扣的是 gain 的補償量 <Tex>{'w\\,x'}</Tex>；本章再扣一個 INL 的補償量 <Tex>{'c(x)'}</Tex>。DTC 自己多出來的延遲 <Tex>{'d(x)'}</Tex>（INL，多延遲為正）加在上面。再看下半：PD 量「DTC 延遲後的 reference edge 減 feedback edge」，comparator 取 PD 的輸出；新的東西是 regressor 產生器——它把一個 <Tex>{'x'}</Tex> 變成一個向量 <Tex>{'\\boldsymbol\\psi'}</Tex>，GMAC 也跟著變成一排。
+          先看 <FigRef id="inl-model" /> 的 DTC 方塊。全站的接法（<ChRef ch="04">Ch04</ChRef>、docs/assumptions.md §2a）：reference 端的 DTC 只能延遲，從固定的基準延遲 <Tex>{'T_0'}</Tex> 往回扣。Ch11 扣的是 gain 的補償量 <Tex>{'w\\,x'}</Tex>；本章再扣一個 INL 的補償量 <Tex>{'c(x)'}</Tex>。DTC 自己多出來的延遲 <Tex>{'d(x)'}</Tex>（INL，多延遲為正）加在上面。再看 PD 之後：PD 量「DTC 延遲後的 reference edge 減 feedback edge」，comparator 取 PD 的輸出。
         </p>
         <Fig id="inl-model" />
+        <p>
+          校正迴路畫在下一張圖。先看 <FigRef id="inl-lms" /> 的左邊：comparator 只留下 <Tex>{'e[n]'}</Tex> 的符號。再看右邊：新的東西是 regressor 產生器——它把一個 <Tex>{'x'}</Tex> 變成一個向量 <Tex>{'\\boldsymbol\\psi'}</Tex>，GMAC 也跟著變成一排；更新後的 <Tex>{'\\boldsymbol\\theta'}</Tex> 經 INL corrector 變成補償量 <Tex>{'c(x)'}</Tex>，回到上一張圖的 DTC。
+        </p>
+        <Fig id="inl-lms" />
         <StepDerivation
           title={m('從 DTC 的延遲到 PD 的輸出（每一步都是代入）')}
           steps={[

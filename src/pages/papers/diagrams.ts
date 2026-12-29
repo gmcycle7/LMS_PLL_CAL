@@ -8,7 +8,7 @@
  * - 不寫單獨的 ASCII「+」「-」「*」標籤，也不寫緊接字母的「<」：Mermaid 11 把標籤當 Markdown／HTML 解讀。
  * - 圖上的訊號名稱、更新式的正負號與取樣率（sample n／block k）與本頁公式一致：δ = a − w、
  *   G_k = (1/N)·Σ q[n]·x[n]、w_(k+1) = w_k + μ·G_k、g_i = s·λ_i、p_i = 1 − g_i。
- * - 版面（teaching-style §8「版面寬度」）：文獻對照圖（一圈迴路）與步長換算圖（四條並排的輸入）用 flowchart TB，LR 會寬到 1800–1900 px。
+ * - 版面（teaching-style §8「版面寬度」）：文獻對照圖（一圈迴路，拆成訊號側、更新側兩張）與步長換算圖（四條並排的輸入）用 flowchart TB，LR 會寬到 1800–1900 px。
  * - 閱讀路線圖 READING_PATH_CHART 與文獻資料放在一起（references.ts），這裡只彙整進清單。
  */
 import { READING_PATH_CHART, type PaperId } from './references'
@@ -42,7 +42,7 @@ export const CHART_NUMBER_SOURCES = String.raw`flowchart TD
 
 /**
  * §3 的文獻對照：校正迴路的每一塊 ↔ 哪一份文獻 ↔ 本站哪幾章。
- * node 是 CHART_PAPER_MAP 的節點 id；pages 必須是該文獻 pages_（references.ts）的子集（測試會檢查）。
+ * node 是 CHART_PAPER_MAP（訊號側）或 CHART_PAPER_MAP_UPDATE（更新側）的節點 id；pages 必須是該文獻 pages_（references.ts）的子集（測試會檢查）。
  */
 export const PAPER_MAP: { node: string; papers: PaperId[]; pages: string[] }[] = [
   { node: 'X', papers: ['D4'], pages: ['ch09', 'ch11'] },
@@ -54,21 +54,28 @@ export const PAPER_MAP: { node: string; papers: PaperId[]; pages: string[] }[] =
 ]
 
 /**
- * §3：七份文獻各自在講校正迴路的哪一塊。
+ * §3：七份文獻各自在講校正迴路的哪一塊。一圈迴路一張放不進 900 px 高，拆成訊號側與更新側兩張。
  * 訊號：reference 端 DTC 補償後的殘差 (a − w)·x[n] 經 PLL 誤差路徑，成為 PD 的輸出 e[n]（PD 量 t_ref′ − t_fb）；
  * comparator 取的就是這個 PD 輸出（送進 loop filter 的同一個訊號），在 sample rate（索引 n）取正負號；
- * GMAC 每 N 個 sample 輸出一次 G_k，累加器更新 w_(k+1) = w_k + μ·G_k（block rate，索引 k）。
+ * GMAC 每 N 個 sample 輸出一次 G_k。節點 W 是更新側傳回來的係數。
  */
 export const CHART_PAPER_MAP = String.raw`flowchart TB
+  W(["下一張圖傳回的係數"]) -- "$w$" --> RES
   X(["code $x[n]$：激勵夠不夠<br/>D4｜Ch09、Ch11"]) --> RES["reference 端 DTC 補償後的殘差<br/>$(a - w)\,x[n]$"]
   RES --> HPD["PLL 誤差路徑 $H_{\mathrm{PD}}$：極性與 filtered-x<br/>D2｜Ch06、Ch07"]
   HPD -- "PD 輸出 $e[n]$" --> CMP["1-bit comparator<br/>$q[n] = \operatorname{sign}(e[n])$"]
   CMP -- "$q[n]$" --> GMAC["GMAC：$G_k = \frac{1}{N}\sum q[n]\,x[n]$<br/>雜訊與校正頻寬<br/>D1｜Ch12"]
-  X -. "regressor $x[n]$" .-> GMAC
-  GMAC -- "$G_k$" --> UPD["$\times\,\mu$ 後累加<br/>$w_{k+1} = w_k + \mu\,G_k$<br/>eigen-mode 與步長<br/>D7｜Ch03、Ch09"]
+  X -. "regressor $x[n]$" .-> GMAC`
+
+/**
+ * §3 的更新側：累加器更新 w_(k+1) = w_k + μ·G_k（block rate，索引 k）→ 更新延遲 → 量化，新的 w 回到訊號側的 DTC。
+ * 節點 GMAC、RES 是訊號側那張圖的方塊（接頭）。
+ */
+export const CHART_PAPER_MAP_UPDATE = String.raw`flowchart TB
+  GMAC(["上一張圖的 GMAC"]) -- "$G_k$" --> UPD["$\times\,\mu$ 後累加<br/>$w_{k+1} = w_k + \mu\,G_k$<br/>eigen-mode 與步長<br/>D7｜Ch03、Ch09"]
   UPD --> DLY["更新延遲 $d$ 個 block：極性對了仍可能發散<br/>D3｜Ch08"]
   DLY --> QNT["有限位元量化與 dither<br/>limit cycle 與 spur<br/>D5、D6｜Ch13"]
-  QNT -- "$w$" --> RES`
+  QNT -- "$w$" --> RES(["回到上一張圖的<br/>reference 端 DTC"])`
 
 /**
  * §4：四種寫法先換成同一個量 s（每單位 eigenvalue 的平均 loop gain），再看 pole（bridge.ts 的 gainScale）。
@@ -96,5 +103,6 @@ export const PAPERS_CHARTS: { name: string; section: string; chart: string }[] =
   { name: 'CHART_NUMBER_SOURCES', section: '§1', chart: CHART_NUMBER_SOURCES },
   { name: 'READING_PATH_CHART', section: '§2', chart: READING_PATH_CHART },
   { name: 'CHART_PAPER_MAP', section: '§3', chart: CHART_PAPER_MAP },
+  { name: 'CHART_PAPER_MAP_UPDATE', section: '§3', chart: CHART_PAPER_MAP_UPDATE },
   { name: 'CHART_CONVENTION_BRIDGE', section: '§4', chart: CHART_CONVENTION_BRIDGE },
 ]

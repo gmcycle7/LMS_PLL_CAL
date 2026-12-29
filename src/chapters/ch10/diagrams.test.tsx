@@ -331,13 +331,11 @@ describe('Ch10 方塊圖：真正的 mermaid parser 與 render', () => {
 
 describe('Ch10 方塊圖：導讀與圖說裡的方位詞（左／右／上／下、哪一框在前）與實際排出來的版面一致', () => {
   it('訊號由左到右（flowchart LR）：耦合、更新迴路、eigen 分解、雜訊路徑、Lyapunov、NLMS', async () => {
-    for (const chart of [CHART_COUPLING_PATHS, CHART_UPDATE_LOOP, diagram('eigen-modes').chart, CHART_NOISE_PATH, CHART_LYAPUNOV, CHART_NLMS]) expect(chart).toMatch(/^flowchart LR\n/)
+    for (const chart of [CHART_COUPLING_PATHS, diagram('eigen-modes').chart, CHART_NOISE_PATH, CHART_LYAPUNOV, CHART_NLMS]) expect(chart).toMatch(/^flowchart LR\n/)
     let L = await layoutOf(CHART_COUPLING_PATHS)
     expectIncreasing([L.node.D1.x, L.node.R11.x, L.node.S1.x, L.node.K1.x, L.node.G1.x], '耦合圖：δ → ×R → 加法點 → ×K_q → G')
     expect(L.node.S1.y, '耦合圖：GMAC₁ 的加法點在上面').toBeLessThan(L.node.S2.y)
     expect(L.node.G1.y).toBeLessThan(L.node.G2.y)
-    L = await layoutOf(CHART_UPDATE_LOOP)
-    expectIncreasing([L.node.A.x, L.node.SD.x, L.node.KR.x, L.node.SG.x, L.node.M.x, L.node.SW.x, L.node.Z.x], '更新迴路：左邊的加法點 … 右邊的累加器')
     L = await layoutOf(diagram('eigen-modes').chart)
     expectIncreasing([L.node.D.x, L.node.VT.x, L.node.L1.x, L.node.V.x, L.node.DN.x], 'eigen 分解：左邊 ×Vᵀ、中間各自的 pole、右邊 ×V')
     L = await layoutOf(CHART_NOISE_PATH)
@@ -350,8 +348,10 @@ describe('Ch10 方塊圖：導讀與圖說裡的方位詞（左／右／上／�
   })
 
   it('太寬的橫向流程改成由上往下（flowchart TB，桌機不必橫向捲動）：系統圖、取樣率、comparator 增益、GMAC 雜訊、SVD、Gauss–Seidel、程式碼資料流、硬體對應', async () => {
-    for (const chart of [CHART_MIMO_SYSTEM, CHART_SAMPLE_TO_BLOCK, CHART_COMPARATOR_GAIN, CHART_GMAC_NOISE, CHART_PINV_SVD, CHART_GS_SWEEP, CHART_CODE_FLOW, CHART_HW_MAP]) expect(chart).toMatch(/^flowchart TB\n/)
-    let L = await layoutOf(CHART_MIMO_SYSTEM)
+    for (const chart of [CHART_MIMO_SYSTEM, CHART_UPDATE_LOOP, CHART_SAMPLE_TO_BLOCK, CHART_COMPARATOR_GAIN, CHART_GMAC_NOISE, CHART_PINV_SVD, CHART_GS_SWEEP, CHART_CODE_FLOW, CHART_HW_MAP]) expect(chart).toMatch(/^flowchart TB\n/)
+    let L = await layoutOf(CHART_UPDATE_LOOP)
+    expectIncreasing([L.node.A.y, L.node.SD.y, L.node.KR.y, L.node.SG.y, L.node.M.y, L.node.SW.y, L.node.Z.y], '更新迴路：最上面的加法點 … 下面的累加器（原本 LR 的 1190×267 只剩 0.74 倍，改成直向）')
+    L = await layoutOf(CHART_MIMO_SYSTEM)
     expectIncreasing([L.node.E.y, L.node.Q.y, L.node.G1.y, L.node.M.y, L.node.W.y], '系統圖：e[n] 在最上面、comparator 與 GMAC 在中間、M 與 w 在最下面')
     expectIncreasing([L.node.G1.x, L.node.G2.x, L.node.G3.x], '系統圖：三個 GMAC 並排，GMAC₁ 在最左')
     L = await layoutOf(CHART_SAMPLE_TO_BLOCK)
@@ -456,7 +456,7 @@ describe('Ch10 方塊圖：訊號名稱、正負號、取樣率與數字和正�
     expect(CHART_UPDATE_LOOP).toContain('Z -- "＋" --> SW')
     expect(CHART_UPDATE_LOOP).toContain(String.raw`SW -- "$\mathbf w_{k+1}$" --> Z`)
     // × K_q·R 就是 −J（J = ∂E[G]/∂w = −K_q R）
-    expect(CHART_UPDATE_LOOP).toContain(String.raw`$\times K_q\mathbf R$<br/>comparator 與相關<br/>（$= -\mathbf J$）`)
+    expect(CHART_UPDATE_LOOP).toContain(String.raw`$\times K_q\mathbf R$<br/>comparator 與相關（$= -\mathbf J$）`)
     // 雜訊在 G 之前加進來（G_k = K_q R δ_k + η_k）
     expect(CHART_UPDATE_LOOP).toMatch(/ETA\(\[.*\\boldsymbol\\eta_k.*\]\) -- "＋" --> SG/)
     expect(CHART_UPDATE_LOOP).toContain(String.raw`SG -- "$\mathbf G_k$" --> M`)
@@ -816,14 +816,14 @@ describe('Ch10 方塊圖：全站架構約定（docs/assumptions.md §2a）—�
     expect(edges.filter((e) => e.startsWith('LF->'))).toEqual(['LF->PD'])
     expect(edges.filter((e) => e.startsWith('REF->'))).toEqual(['REF->DTC'])
     expect(CHART_HW_MAP).toContain('REF["Reference clock"] --> DTC')
-    expect(CHART_HW_MAP).toContain('DTC -- "延遲後的 reference edge" --> PD')
+    expect(CHART_HW_MAP).toContain('DTC -- "延遲後的<br/>reference edge" --> PD')
     expect(CHART_HW_MAP).toContain('LF -- "feedback edge" --> PD')
-    expect(CHART_HW_MAP).toContain('LF["Loop filter → VCO / DCO<br/>→ Divider / PMUX（回授）"]')
-    expect(CHART_HW_MAP).toContain('PD["Phase detector<br/>輸出 $e[n]$（reference edge 減 feedback edge）"]')
+    expect(CHART_HW_MAP).toContain('LF["Loop filter → VCO / DCO<br/>→ Divider / PMUX<br/>（回授）"]')
+    expect(CHART_HW_MAP).toContain('PD["Phase detector<br/>輸出 $e[n]$<br/>（reference edge 減 feedback edge）"]')
     expect(CHART_HW_MAP).toContain(String.raw`PD -- "$e[n]$" --> CMP`)
     expect(CHART_HW_MAP).toContain(String.raw`PD -- "$e[n]$" --> LF`)
     // DTC 只能延遲：方塊上寫的是它的延遲 T_0 − Σ w_i x_i[n]（從基準延遲往回扣補償量），不是「提前」，也不是「插入的延遲 = w·x」
-    expect(CHART_HW_MAP).toContain(String.raw`DTC["Gain correction → DTC（reference 端）<br/>延遲 $= T_0 - \sum_i w_i\,x_i[n]$"]`)
+    expect(CHART_HW_MAP).toContain(String.raw`DTC["Gain correction → DTC<br/>（reference 端）<br/>延遲 $= T_0 - \sum_i w_i\,x_i[n]$"]`)
     expect(CHART_HW_MAP).not.toMatch(/提前|插入|推回|PLL error path|DTC \/ PMUX 補償|DTC -\. |進 PD 的 reference 輸入/)
     // 實線 = 每個 sample／block 都在跑的資料路徑：DTC → PD、feedback edge 都是實線（虛線只留給韌體的慢速路徑）
     expect((CHART_HW_MAP.match(/-\.[^\n]*\.->/g) ?? []).length).toBe(2)

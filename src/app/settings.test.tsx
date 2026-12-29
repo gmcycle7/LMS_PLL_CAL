@@ -1,4 +1,5 @@
 import { act, render, screen } from '@testing-library/react'
+import { expandGates, resetGateExpansion } from '@/components/links/modeGate'
 import { DEFAULT_MODE, MODES, MODE_HINT, MODE_LABEL, MODE_SHORT, ModeGate, SettingsProvider, useSettings } from './settings'
 
 function Probe() {
@@ -142,4 +143,38 @@ describe('ModeGate：Beginner 看不到的區塊留一行佔位', () => {
     render(gated('research'))
     expect(screen.getByText('進階內容')).toBeTruthy()
   })
+
+  it('佔位帶 data-mode-gate／data-gate-ids（children 與 ids prop 裡的 DOM id）；expandGates 只展開含有這個 id 的段落，換頁後回到收起，全站模式不變', () => {
+    window.history.replaceState(null, '', '#/ch/14')
+    render(
+      <SettingsProvider>
+        <Probe />
+        <ModeGate min="engineer" summary="含 a">
+          <div id="a">A</div>
+        </ModeGate>
+        <ModeGate min="research" ids={['b']}>
+          <HiddenB />
+        </ModeGate>
+      </SettingsProvider>,
+    )
+    const gates = Array.from(document.querySelectorAll<HTMLElement>('[data-mode-gate]'))
+    expect(gates.map((g) => [g.getAttribute('data-min'), g.getAttribute('data-gate-ids')])).toEqual([
+      ['engineer', 'a'],
+      ['research', 'b'],
+    ])
+    act(() => expandGates({ ids: ['b'] }))
+    expect(screen.queryByText('A')).toBeNull()
+    expect(screen.getByText('B')).toBeTruthy()
+    expect(screen.getByTestId('mode').textContent).toBe('beginner')
+    expect(localStorage.getItem('lmspll.mode')).toBeNull()
+    window.history.replaceState(null, '', '#/ch/15') // 換頁：展開紀錄綁路徑
+    act(() => expandGates({ ids: ['zzz'] }))
+    expect(screen.queryByText('B')).toBeNull()
+    act(() => resetGateExpansion())
+    window.history.replaceState(null, '', '#/')
+  })
 })
+
+function HiddenB() {
+  return <div id="b">B</div>
+}

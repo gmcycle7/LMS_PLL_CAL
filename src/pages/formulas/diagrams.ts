@@ -77,7 +77,7 @@ export const CHART_RATE_DOMAINS = String.raw`flowchart TB
     X["$x[n]$：原始 code"]
   end
   subgraph FU["block rate：索引 $k$，速率 $f_u = f_s / N$"]
-    G["$G_k = \frac{1}{N} \sum q[n] \cdot x[n]$<br/>$n$ 屬於 block $k$"]
+    G["$G_k = \frac{1}{N} \sum q[n] \cdot x[n]$，$n$ 屬於 block $k$"]
     W["$w_{k+1} = w_k + \mu \cdot G_k$"]
     D["$\delta_k = a - w_k$"]
   end

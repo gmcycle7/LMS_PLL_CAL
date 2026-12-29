@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Badge, ClaimTag, Section, SourceTag, TestBadge, Tex, type ClaimKind } from '@/components'
 import { KIND_LABEL, LEVEL_LABEL, PAPERS, doiUrl, formatCitation, pageCount, toBibtex, type PaperId, type PaperRef } from '../references'
 import { Diagram, ErratumNote, Fold, PageChips, Question, RichText, r } from '../common'
-import { CHART_PAPER_MAP } from '../diagrams'
+import { CHART_PAPER_MAP, CHART_PAPER_MAP_UPDATE } from '../diagrams'
 import { D1Noise } from '../panels/D1Noise'
 import { D2Polarity } from '../panels/D2Polarity'
 import { D3Delay } from '../panels/D3Delay'
@@ -211,17 +211,29 @@ export function S3Papers() {
       </p>
       <Diagram
         chart={CHART_PAPER_MAP}
-        caption="七份文獻各自對照校正迴路的哪一塊：每個方塊最下面一行是文獻編號與本站的章節。"
-        ariaLabel="校正迴路方塊圖：code、PLL 誤差路徑、comparator、GMAC、累加器、更新延遲、量化器，各方塊標出對應的文獻 D1 到 D7 與本站章節"
+        caption="七份文獻各自對照校正迴路的哪一塊（訊號側：code 到 GMAC）：方框最下面一行是文獻編號與本站的章節。"
+        ariaLabel="校正迴路方塊圖（訊號側）：code、reference 端殘差、PLL 誤差路徑、comparator、GMAC，方塊標出對應的文獻 D4、D2、D1 與本站章節"
       >
         <p>
-          <strong>先看</strong>訊號怎麼繞一圈，從最上面的 code <Tex>{'x[n]'}</Tex> 開始。feedback（divider）edge 比理想時刻早到 <Tex>{'a\\,x[n]'}</Tex>（<Tex>{'a'}</Tex> 是真實的 DTC gain）；reference 端 DTC 只能延遲、不能提前，所以它從固定的基準延遲 <Tex>{'T_0'}</Tex> 往回扣補償量 <Tex>{'w\\,x[n]'}</Tex>（<Tex>{'w'}</Tex> 是校正係數，<Tex>{r`\tau_{\mathrm{DTC}}=T_0-w\,x[n]`}</Tex>）。兩者差的 <Tex>{'(a-w)\\,x[n]'}</Tex> 就是第二個方塊的殘差。PD 量的是（被 DTC 延遲後的）reference edge 減 feedback edge，<Tex>{r`e[n]=t_{\mathrm{ref}}'[n]-t_{\mathrm{fb}}[n]`}</Tex>；殘差經 PLL 誤差路徑{' '}
+          <strong>先看</strong>訊號怎麼繞一圈（分成兩張圖），從最上面的 code <Tex>{'x[n]'}</Tex> 開始。feedback（divider）edge 比理想時刻早到 <Tex>{'a\\,x[n]'}</Tex>（<Tex>{'a'}</Tex> 是真實的 DTC gain）；reference 端 DTC 只能延遲、不能提前，所以它從固定的基準延遲 <Tex>{'T_0'}</Tex> 往回扣補償量 <Tex>{'w\\,x[n]'}</Tex>（<Tex>{'w'}</Tex> 是校正係數，<Tex>{r`\tau_{\mathrm{DTC}}=T_0-w\,x[n]`}</Tex>）。兩者差的 <Tex>{'(a-w)\\,x[n]'}</Tex> 就是第二個方塊的殘差。PD 量的是（被 DTC 延遲後的）reference edge 減 feedback edge，<Tex>{r`e[n]=t_{\mathrm{ref}}'[n]-t_{\mathrm{fb}}[n]`}</Tex>；殘差經 PLL 誤差路徑{' '}
           <Tex>{r`H_{\mathrm{PD}}`}</Tex> 變成 phase detector 輸出的誤差 <Tex>{'e[n]'}</Tex>。comparator 取的就是 PD 的輸出 <Tex>{'e[n]'}</Tex>，也就是送進 loop filter 的同一個訊號，只留下正負號 <Tex>{'q[n]'}</Tex>；GMAC 把一個 block 的 <Tex>{'N'}</Tex> 個{' '}
-          <Tex>{'q[n]\\,x[n]'}</Tex> 平均成 <Tex>{'G_k'}</Tex>，乘上步長 <Tex>{r`\mu`}</Tex> 後累加成新的 <Tex>{'w'}</Tex>，再經過更新延遲與有限位元量化回到 DTC。
+          <Tex>{'q[n]\\,x[n]'}</Tex> 平均成 <Tex>{'G_k'}</Tex>，後面接下一張圖。
         </p>
         <p>
-          <strong>再看</strong>每個方塊最下面一行：那一塊出問題時該讀哪一份文獻、先看本站哪一章。圖上的 GMAC 方塊就是 §4 的 <Tex>{r`G_k=\tfrac1N\sum q\,x`}</Tex>；D4
+          <strong>再看</strong>方框最下面一行：那一塊出問題時該讀哪一份文獻、先看本站哪一章。圖上的 GMAC 方塊就是 §4 的 <Tex>{r`G_k=\tfrac1N\sum q\,x`}</Tex>；D4
           是晶片實例，放在最上游的 code，因為它最直接對照的是「激勵夠不夠」。
+        </p>
+      </Diagram>
+      <Diagram
+        chart={CHART_PAPER_MAP_UPDATE}
+        caption="同一圈迴路的更新側：累加器、更新延遲與量化器各對照哪一份文獻；新的係數回到上一張圖的 DTC。"
+        ariaLabel="校正迴路方塊圖（更新側）：GMAC 輸出經累加器、更新延遲、量化器回到 reference 端 DTC，方塊標出對應的文獻 D7、D3、D5、D6 與本站章節"
+      >
+        <p>
+          <strong>先看</strong>由上到下的三個方塊：<Tex>{'G_k'}</Tex> 乘上步長 <Tex>{r`\mu`}</Tex> 後累加成新的 <Tex>{'w'}</Tex>，再經過更新延遲與有限位元量化，回到上一張圖的 DTC。
+        </p>
+        <p>
+          <strong>再看</strong>圖上每個方框的最下面一行：步長、延遲、量化出問題時分別對應 D7、D3、D5 與 D6。
         </p>
       </Diagram>
       {PAPERS.map((p) => (

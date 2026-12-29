@@ -41,6 +41,9 @@ const CLASS_DEFS = [
   '  classDef warn fill:#b42318,stroke:#7a160f,color:#ffffff,stroke-width:2px',
 ]
 
+/** 版面設定（mermaid init）：間距比預設小，圖不會超過 900px 高、縮放也不會低於 0.8（wave 6 的方塊圖審查） */
+const INIT_TIGHT = '%%{init: {"flowchart": {"nodeSpacing": 30, "rankSpacing": 28}}}%%'
+
 const chart = (lines: string[]): string => [...lines, ...CLASS_DEFS].join('\n')
 
 /**
@@ -146,6 +149,7 @@ export const CHART_BLOCK_AVERAGE = chart([
 /** §7.3：delay line + tap MUX——每多一級 register，相位多落後 Ω（線性相位）。圖上畫 4 級。 */
 export const CHART_DELAY_LINE = chart([
   'flowchart LR',
+  INIT_TIGHT,
   r`  X(["$x[n]$"]) --> R1["$z^{-1}$"]`,
   r`  R1 --> R2["$z^{-1}$"]`,
   r`  R2 --> R3["$z^{-1}$"]`,
@@ -338,6 +342,7 @@ export const CHART_TYPE2_LOOP = chart([
  */
 export const CHART_RTL_REGRESSORS = chart([
   'flowchart TB',
+  '%%{init: {"flowchart": {"nodeSpacing": 20, "rankSpacing": 28}}}%%',
   r`  X(["code $x[n]$<br/>DSM 或 training tone"]) --> DTC["reference 端的 DTC<br/>真正的 gain $a$<br/>校正係數 $w_k$"]`,
   r`  DTC -- "$(a - w_k)\cdot x[n]$" --> H["PLL 誤差路徑 $H_{\mathrm{PD}}$<br/>再加上雜訊 $v[n]$"]`,
   r`  H -- "PD 的輸出<br/>$e_{\mathrm{PD}}[n]$" --> CMP["1-bit comparator<br/>$q = \mathrm{sign}(e_{\mathrm{PD}})$"]`,

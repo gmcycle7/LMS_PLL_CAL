@@ -273,11 +273,12 @@ describe('資料檔（src/data）與 README：照 §2a 的說法', () => {
 
   it('勘誤 E33：δt = x·δw 是 DTC「補償量的擾動」；數值證據不變', () => {
     const e33 = (errataFile as { errata: { eid: string; correction: string; evidence: string }[] }).errata.find((e) => e.eid === 'E33')!
-    expect(e33.correction).toContain('DTC 補償量的擾動（多補償的時間）δt[n]=x[n]δw[n]')
-    expect(e33.correction).toContain('對應的殘餘 timing error 貢獻為 −x[n]δw[n]')
+    // errata.json 的數學是 $…$ LaTeX（src/data/errataText.test.ts）；docs/validation.md 仍是 Unicode 原文，中文與數字逐欄一致由那個測試比對
+    expect(e33.correction).toContain(String.raw`DTC 補償量的擾動（多補償的時間）$\delta t[n]=x[n]\delta w[n]$`)
+    expect(e33.correction).toContain(String.raw`對應的殘餘 timing error 貢獻為 $-x[n]\delta w[n]$`)
     expect(e33.correction).not.toContain('施加 delay')
-    expect(e33.evidence).toBe('取 w*=a=3、w=3.4、x=1：e_DTC=(a−w)x=−0.4，δt=x·δw=+0.4。')
-    // docs/validation.md 的 E33 和網站顯示的勘誤（errata.json）是同一段文字
+    expect(e33.evidence).toBe(String.raw`取 $w^*=a=3$、$w=3.4$、$x=1$：$e_{\mathrm{DTC}}=(a-w)x=−0.4$，$\delta t=x\cdot \delta w=+0.4$。`)
+    // docs/validation.md 的 E33 和網站顯示的勘誤（errata.json）是同一段話（記號不同）
     const validation = read('docs/validation.md')
     expect(validation).toContain('DTC 補償量的擾動（多補償的時間）δt[n]=x[n]δw[n]；對應的殘餘 timing error 貢獻為 −x[n]δw[n]')
     expect(validation).not.toContain('施加 delay')

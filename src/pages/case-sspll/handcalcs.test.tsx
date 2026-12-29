@@ -38,6 +38,10 @@ import { PARAMS, PRED, WORKED } from './data'
 import { HANDCALCS, HC_FREF_MHZ, HC_NOMINAL, HC_PHOS_RMS_DEFAULT_FS, HC_PM45, HC_TAU_DEAD } from './handcalcs'
 import { codeVerdict, dqWhite, kappaModeCode, largeSignalCode, loopImpulse, mashFactors, rotFactor } from '@/simulation/models/sspll'
 import { DITHER_NUM } from './data'
+import { loadAllCaseData } from './lazyData'
+
+// PRED、DITHER_NUM 是延後載入的（./lazyData）：先載進快取，之後和靜態 import 時一樣同步讀取
+beforeAll(() => loadAllCaseData(), 60_000)
 
 const hc = (id: string): HandCalcDef => {
   const d = HANDCALCS.find((h) => h.id === id)

@@ -16,7 +16,7 @@ import { join } from 'node:path'
 import type { ReactElement } from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { HpdJson, LoopKey, SignMapJson } from './data'
-import { APPROACH_MARGIN_PX, loadAllSspllData, loadSspllData, peekSspllData, useSspllData } from './lazyData'
+import { APPROACH_MARGIN_PX, loadAllSspllData, loadCaseData, loadSspllData, peekSspllData, useSspllData } from './lazyData'
 import { DataPending } from './common'
 import { HpdExplorer, HPD_EXPERIMENT_ID } from './experiments/HpdExplorer'
 import { HEAT_ROWS, SIGNMAP_EXPERIMENT_ID, SignMapExplorer, heatRowCount } from './experiments/SignMapExplorer'
@@ -157,6 +157,8 @@ describe('按需載入的資料檔（lazyData）', () => {
   })
 
   it('實驗 B（SignMapExplorer）：已快取的迴路直接畫圖；切到還沒載入的迴路（L3）先顯示佔位，資料到了才畫 sign map 與熱圖', async () => {
+    // 實驗 B 也讀 pred_vs_sim.json 的 fine 掃描（延後載入；頁面上由 §8 的 CaseDataGate 等它到齊）
+    await loadCaseData('pred')
     expect(peekSspllData('signmap', 'L3')).toBeNull()
     const { container } = renderWithRouter(<SignMapExplorer />)
     const exp = container.querySelector(`#exp-${SIGNMAP_EXPERIMENT_ID}`) as HTMLElement
@@ -244,10 +246,10 @@ describe('chunk 大小的守門：大型 JSON 不可以回到靜態 import', () 
     const lazy = src('lazyData.ts')
     for (const kind of ['hpd', 'signmap']) for (const k of ['L1', 'L2', 'L3']) expect(lazy).toContain(`import('@/data/sspll/${kind}_${k}.json')`)
     for (const f of files) expect(src(f), f).not.toMatch(STATIC_BIG)
-    // data.ts 只留小檔案：params 與 pred_vs_sim 仍是同步 import，hpd／signmap 只剩型別
+    // data.ts 只留小檔案：params 仍是同步 import；pred_vs_sim 也改成延後載入（下一個 describe），hpd／signmap 只剩型別
     const data = src('data.ts')
     expect(data).toContain("import paramsJson from '@/data/sspll/params.json'")
-    expect(data).toContain("import predJson from '@/data/sspll/pred_vs_sim.json'")
+    expect(data).not.toMatch(/^import\b.*pred_vs_sim\.json/m)
     expect(data).not.toMatch(/export const (?:HPD|SIGNMAP)\b/)
     expect(data).toContain('export interface HpdJson')
     expect(data).toContain('export interface SignMapJson')

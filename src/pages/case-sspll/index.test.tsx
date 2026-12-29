@@ -12,7 +12,7 @@ import { FORMULAS } from './formulas'
 import { SYMBOLS } from './symbols'
 import { DIAGRAMS, MAP_FOCUS } from './diagrams'
 import { FREF_MHZ, LMS_NOTE_ZH, LOOPS, PRED, SIM_CFG, mapIndex, mapIntervalsBelow, type HpdJson, type LoopKey, type SignMapJson } from './data'
-import { loadAllSspllData } from './lazyData'
+import { loadAllCaseData, loadAllSspllData } from './lazyData'
 import { MODEL_SRC, PY_SOURCES, fp, fs, fx, intervalsText, signClass, tx, txs } from './common'
 import { HANDCALCS } from './handcalcs'
 import { LMS_WORST_RATE, hpdMemorySamples } from './sections/S04MeanUpdate'
@@ -39,12 +39,13 @@ import {
   type LmsCaseKind,
 } from './experiments/ClosedLoopLms'
 
-// hpd_L*.json 與 signmap_L*.json 是按需載入的（./lazyData）：這個檔案的測試先把它們全部載進快取，
-// 頁面第一次渲染就拿得到 golden 資料，與靜態 import 時的行為相同。
+// hpd_L*.json、signmap_L*.json 與 pred_vs_sim／ditherNumbers／sim_dither_extract 都是延後載入的（./lazyData）：這個檔案的測試先把它們全部載進快取，
+// 頁面第一次渲染就拿得到 golden 資料、CaseDataGate 直接渲染內容（不經過佔位），與靜態 import 時的行為相同。
 let HPD: Record<LoopKey, HpdJson>
 let SIGNMAP: Record<LoopKey, SignMapJson>
 beforeAll(async () => {
   ;({ HPD, SIGNMAP } = await loadAllSspllData())
+  await loadAllCaseData()
 }, 60_000)
 
 import { plotlyMock as P } from '@/test/mocks/plotly'

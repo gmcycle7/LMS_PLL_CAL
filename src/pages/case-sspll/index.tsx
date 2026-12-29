@@ -2,6 +2,8 @@ import { Callout, ClaimTag, JumpTo, ModelLevel, SourceTag, Tex, mathText } from 
 import { useSettings } from '@/app/settings'
 import { BAND, PARAMS, SIM_CFG } from './data'
 import { fx, r } from './common'
+import { CaseDataGate, type DeferredAnchor } from './CaseDataGate'
+import type { CaseDataKind } from './lazyData'
 import { S00Conclusion } from './sections/S00Conclusion'
 import { PageMap, S01Roadmap } from './sections/S01Roadmap'
 import { S02Architecture } from './sections/S02Architecture'
@@ -50,6 +52,20 @@ const TOC: [string, string][] = [
   ['cs-20', '20. 檔案與重現方式'],
   [SYMBOLS_ANCHOR, '21. 本章符號表'],
 ]
+
+/** 目錄裡的一節 → 延後渲染時的佔位錨點（同 id、目錄上的標題） */
+function anchorsOf(...ids: string[]): DeferredAnchor[] {
+  return ids.map((id) => ({ id, title: TOC.find(([t]) => t === id)?.[1] ?? id }))
+}
+
+/*
+ * 延後載入的資料（./lazyData 的 CaseDeferredData）：哪一節讀哪些檔案。讀到的區塊包在 CaseDataGate 裡，資料到齊才渲染；
+ * §0 只有結論表的一格讀 pred_vs_sim，用 useCaseData 自己處理，不擋整節。其餘各節只讀 data.ts 的小檔案與 TS port。
+ */
+const NEEDS_PRED: readonly CaseDataKind[] = ['pred']
+const NEEDS_DITHER: readonly CaseDataKind[] = ['ditherNum', 'dither']
+const NEEDS_ALL: readonly CaseDataKind[] = ['pred', 'ditherNum', 'dither']
+const NEEDS_RECAP: readonly CaseDataKind[] = ['ditherNum']
 
 /**
  * 案例頁 /case/sspll：DTC 的 GOS 與 PMUX 的 PHOS 經過 H_PD = 1/(1 + L) 之後，sign-error LMS 為什麼會「反號」而不收斂。
@@ -119,19 +135,38 @@ export default function CaseSspllPage() {
       <S04MeanUpdate />
       <S05Identity />
       <S06Loops />
-      <S07Gos />
+      <CaseDataGate needs={NEEDS_PRED} anchors={anchorsOf('cs-7')}>
+        <S07Gos />
+      </CaseDataGate>
       <S07bTheorem />
-      <S08Phos />
+      <CaseDataGate needs={NEEDS_PRED} anchors={anchorsOf('cs-8')}>
+        <S08Phos />
+      </CaseDataGate>
       <S09Joint />
-      <S10Sim />
-      <S10bDither />
-      <S11Remedies />
+      <CaseDataGate needs={NEEDS_PRED} anchors={anchorsOf('cs-10')}>
+        <S10Sim />
+      </CaseDataGate>
+      <CaseDataGate needs={NEEDS_DITHER} anchors={anchorsOf('cs-10b')}>
+        <S10bDither />
+      </CaseDataGate>
+      <CaseDataGate needs={NEEDS_ALL} anchors={anchorsOf('cs-11')}>
+        <S11Remedies />
+      </CaseDataGate>
       <S12FiniteStep />
-      <S13Offset />
-      <S14ClosedLoop />
+      <CaseDataGate needs={NEEDS_PRED} anchors={anchorsOf('cs-13')}>
+        <S13Offset />
+      </CaseDataGate>
+      <CaseDataGate needs={NEEDS_PRED} anchors={anchorsOf('cs-14')}>
+        <S14ClosedLoop />
+      </CaseDataGate>
+      {/* §15.4（S15Output）讀 pred_vs_sim：在 S15Checklist 裡面自己包 CaseDataGate */}
       <S15Checklist />
-      <S16Quiz />
-      <S17Recap />
+      <CaseDataGate needs={NEEDS_PRED} anchors={anchorsOf('cs-16')}>
+        <S16Quiz />
+      </CaseDataGate>
+      <CaseDataGate needs={NEEDS_RECAP} anchors={anchorsOf('cs-17', 'cs-18', 'cs-19', 'cs-20')}>
+        <S17Recap />
+      </CaseDataGate>
       {/* 符號表放在頁面最後（docs/teaching-style.md §5）；章首「本章資訊」的「符號表 ↓」與章末交棒由 PageFrame 提供 */}
       <S21Symbols />
     </div>

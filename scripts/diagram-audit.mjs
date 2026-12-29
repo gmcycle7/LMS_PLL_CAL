@@ -41,6 +41,8 @@ const profileDir = join(tmpdir(), `lmspll-audit-${process.pid}`)
 const browser = await puppeteer.launch({
   executablePath: chrome,
   headless: true,
+  // 圖很多的頁（案例頁 40 張以上）一次 evaluate 會超過 puppeteer 預設的 180 s
+  protocolTimeout: 900000,
   userDataDir: profileDir,
   args: ['--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'],
 })
@@ -57,6 +59,10 @@ try {
       try {
         return await page.evaluate(async () => {
           const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+          // 延後渲染的節（[data-deferred]，案例頁）聽 beforeprint 就載入；緊接著送 afterprint，讓列印用的展開還原
+          window.dispatchEvent(new Event('beforeprint'))
+          window.dispatchEvent(new Event('afterprint'))
+          for (let t = 0; t < 300 && document.querySelector('[data-deferred]'); t++) await sleep(100)
           document.querySelectorAll('details').forEach((d) => (d.open = true))
           await sleep(300)
           const figs = [...document.querySelectorAll('figure.c-mermaid')]
@@ -81,7 +87,7 @@ try {
               i: i + 1,
               caption,
               natural: `${Math.round(vb.width)}x${Math.round(vb.height)}`,
-              scale: Number((shown / vb.width).toFixed(2)),
+              scale: Number((shown / vb.width).toFixed(3)),
               overflow: Math.max(0, Math.round(box.scrollWidth - box.clientWidth)),
               unsupported: /Unsupported markdown/.test(svg.textContent ?? ''),
             })
@@ -104,3 +110,17 @@ try {
   rmSync(profileDir, { recursive: true, force: true })
 }
 if (args.json) writeFileSync(args.json, JSON.stringify(all, null, 1))
+if (args.strict !== undefined) {
+  // CI（layout-audit.yml）：桌機上不該有超出、畫不出來、太高或縮到看不清楚的圖
+  const maxHeight = Number(args['max-height'] ?? 900)
+  const minScale = Number(args['min-scale'] ?? 0.8)
+  const bad = all.flatMap((r) => {
+    const h = Math.round(Number(String(r.natural ?? '').split('x')[1]) * (r.scale ?? 1))
+    const why = [r.error && `ERROR ${r.error}`, r.unsupported && 'UNSUPPORTED-MARKDOWN', args.viewport !== 'mobile' && r.overflow > 0 && `超出 ${r.overflow}px`, h > maxHeight + 1 && `高 ${h}px > ${maxHeight}`, args.viewport !== 'mobile' && r.scale < minScale && `縮放 ×${r.scale} < ${minScale}`].filter(Boolean)
+    return why.length > 0 ? [`${r.route} 第 ${r.i} 張：${why.join('、')}　${r.caption}`] : []
+  })
+  if (all.length === 0) bad.push('一張圖都沒有量到（頁面沒開成功？）')
+  console.log(`\n--strict：${all.length} 張，${bad.length} 張有問題`)
+  for (const b of bad) console.log(`  ✗ ${b}`)
+  if (bad.length > 0) process.exitCode = 1
+}

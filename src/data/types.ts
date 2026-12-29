@@ -81,6 +81,12 @@ export interface HandCalcStep {
   tex: string
   /** 為什麼這樣算／怎麼按計算機（支援 `$...$` 行內公式） */
   why: string
+  /**
+   * 這一步本身的結論標籤（選填）：'exact'（矩陣代數、恆等式…）或 'approx'（小訊號線性化、g ≪ 1…）。
+   * 題目層級的 `HandCalcDef.claim` 是「最弱的那一步」（整題只要有一步近似就標近似）；
+   * 想讓讀者看出「從哪一步起才進入近似」時，逐步標上這個欄位，HandCalc 會在該步旁顯示 ClaimTag。沒給就不顯示。
+   */
+  claim?: ClaimKind
 }
 
 /** 最後要求的答案（可多個）。 */

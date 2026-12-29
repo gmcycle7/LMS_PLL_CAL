@@ -11,6 +11,11 @@
 //   node scripts/verify.mjs            # 執行兩邊測試並更新狀態檔
 //   node scripts/verify.mjs --no-run   # 不重跑，只解析 outputs/ 內既有的報告
 //   node scripts/verify.mjs --strict   # 另外把「未對應 T-id 的失敗」與「無法載入的測試檔」視為失敗
+//   node scripts/verify.mjs --shards=4 --workers=2
+//       # 平行跑：node project、jsdom project 的 4 個 shard（每個 2 個 worker）與 pytest 同時進行。
+//       # 測試一項不少，只是分組；每組的輸出在 outputs/verify-<組>.log。
+//   node scripts/verify.mjs --no-run --expect-reports=5
+//       # 合併別處跑好的報告（CI 的 verify-status.yml）：outputs/vitest-results*.json 要剛好 5 份，少一份就算問題
 //
 // 判定（每個 T-id）：
 //   fail    任一邊有失敗的測試
@@ -19,14 +24,16 @@
 //   missing 兩邊都沒有對應測試
 // 結束碼：任一 T-id 為 fail ⇒ 1；--strict 下若有未對應的失敗 / 載入錯誤 / 缺報告 ⇒ 1；否則 0。
 
-import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { spawn, spawnSync } from 'node:child_process'
+import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const OUT_DIR = path.join(ROOT, 'outputs')
 const VITEST_JSON = path.join(OUT_DIR, 'vitest-results.json')
+/** 單一份（vitest-results.json）或分組的多份（vitest-results.node.json、vitest-results.jsdom-1.json…） */
+const VITEST_REPORT = /^vitest-results(\..+)?\.json$/
 const PYTEST_XML = path.join(OUT_DIR, 'pytest-results.xml')
 const STATUS_JSON = path.join(ROOT, 'src', 'data', 'verification-status.json')
 const T_IDS = Array.from({ length: 18 }, (_, i) => `T${String(i + 1).padStart(2, '0')}`)
@@ -35,6 +42,18 @@ const DEFAULT_NOTE = '由 `npm run verify` 產生；status=pass 代表 TypeScrip
 const args = new Set(process.argv.slice(2))
 const NO_RUN = args.has('--no-run')
 const STRICT = args.has('--strict')
+/** `--name=<正整數>`；沒給回傳 fallback，給了但不是正整數就停下來（打錯字不該默默變成單一行程） */
+function intFlag(name, fallback) {
+  const hit = [...args].find((a) => a === name || a.startsWith(`${name}=`))
+  if (hit === undefined) return fallback
+  const n = Number(hit.slice(name.length + 1))
+  if (Number.isInteger(n) && n > 0) return n
+  console.error(`${name} 要是正整數，例如 ${name}=4`)
+  process.exit(2)
+}
+const SHARDS = intFlag('--shards', 0)
+const WORKERS = intFlag('--workers', 2)
+const EXPECT_REPORTS = intFlag('--expect-reports', 0)
 const IS_WIN = process.platform === 'win32'
 
 const TS_PREFIX = /^\s*(T\d{2}(?:\s*[/,、&+＋]\s*T\d{2})*)\s*[:：]/
@@ -63,6 +82,33 @@ function run(label, cmd, cmdArgs) {
   return { code: res.status ?? -1 }
 }
 
+/** 平行跑的其中一組：輸出寫進 log（同時印會互相穿插），結束時印一行摘要。 */
+function runPart(name, cmd, cmdArgs) {
+  const log = path.join(OUT_DIR, `verify-${name}.log`)
+  const started = Date.now()
+  return new Promise((resolve) => {
+    const out = createWriteStream(log)
+    const child = spawn(cmd, cmdArgs, { cwd: ROOT, shell: IS_WIN, env: process.env, stdio: ['ignore', 'pipe', 'pipe'] })
+    const finish = (code, why) => {
+      out.end()
+      console.log(`◀ ${name} 結束碼 ${code}（${Math.round((Date.now() - started) / 1000)} s）${why}　${path.relative(ROOT, log)}`)
+      resolve({ name, code })
+    }
+    child.stdout.pipe(out, { end: false })
+    child.stderr.pipe(out, { end: false })
+    child.on('error', (e) => finish(-1, `無法啟動：${e.message}`))
+    child.on('close', (code) => finish(code ?? -1, ''))
+  })
+}
+
+function vitestReports() {
+  if (!existsSync(OUT_DIR)) return []
+  return readdirSync(OUT_DIR)
+    .filter((f) => VITEST_REPORT.test(f))
+    .sort()
+    .map((f) => path.join(OUT_DIR, f))
+}
+
 function decodeXml(s) {
   return s
     .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => String.fromCodePoint(parseInt(h, 16)))
@@ -74,15 +120,15 @@ function decodeXml(s) {
     .replace(/&amp;/g, '&')
 }
 
-/** 解析 Vitest JSON reporter（Jest 相容格式）。回傳 { cases, suiteErrors, ok }。 */
+/** 解析 Vitest JSON reporter（Jest 相容格式）。回傳 { cases, suiteErrors, files, ok }。 */
 function parseVitest(file) {
-  if (!existsSync(file)) return { cases: [], suiteErrors: [], ok: false }
+  if (!existsSync(file)) return { cases: [], suiteErrors: [], files: [], ok: false }
   let data
   try {
     data = JSON.parse(readFileSync(file, 'utf8'))
   } catch (e) {
     console.warn(`⚠ 無法解析 ${path.relative(ROOT, file)}：${e.message}`)
-    return { cases: [], suiteErrors: [], ok: false }
+    return { cases: [], suiteErrors: [], files: [], ok: false }
   }
   const cases = []
   const suiteErrors = []
@@ -98,7 +144,24 @@ function parseVitest(file) {
       cases.push({ name: `${path.basename(rel)} › ${full}`, ids: tsIds(a.title ?? ''), status })
     }
   }
-  return { cases, suiteErrors, ok: true }
+  return { cases, suiteErrors, files: (data.testResults ?? []).map((t) => path.relative(ROOT, t.name ?? '')), ok: true }
+}
+
+/** 合併多份 Vitest 報告；同一個測試檔出現在兩份裡代表分組重疊或混到舊報告，要回報而不是重複計數。 */
+function parseVitestAll(files) {
+  const merged = { cases: [], suiteErrors: [], ok: files.length > 0 }
+  const seen = new Map()
+  for (const file of files) {
+    const one = parseVitest(file)
+    if (!one.ok) merged.suiteErrors.push(`${path.relative(ROOT, file)}: 報告無法解析`)
+    for (const suite of one.files) {
+      if (seen.has(suite)) merged.suiteErrors.push(`${suite}: 同時出現在 ${seen.get(suite)} 與 ${path.basename(file)}`)
+      seen.set(suite, path.basename(file))
+    }
+    merged.cases.push(...one.cases)
+    merged.suiteErrors.push(...one.suiteErrors)
+  }
+  return merged
 }
 
 /** 解析 pytest --junitxml。 */
@@ -147,6 +210,8 @@ function tally(cases) {
       per[id].names.push(c.status === 'failed' ? `${c.name} [FAILED]` : c.name)
     }
   }
+  // 報告裡的順序是「誰先跑完」，每次都不同；排序後快照的 diff 只剩真正的變動
+  for (const id of T_IDS) per[id].names.sort()
   return { per, unmapped, unknownIds: [...unknownIds] }
 }
 
@@ -168,21 +233,35 @@ function pad(s, n) {
   return s + ' '.repeat(Math.max(0, n - s.length))
 }
 
-function main() {
+async function main() {
   mkdirSync(OUT_DIR, { recursive: true })
-  if (!NO_RUN) {
-    for (const f of [VITEST_JSON, PYTEST_XML]) rmSync(f, { force: true })
-    run('Vitest', IS_WIN ? 'npx.cmd' : 'npx', [
+  const crashed = []
+  if (!NO_RUN) for (const f of [...vitestReports(), PYTEST_XML]) rmSync(f, { force: true })
+  if (!NO_RUN && SHARDS > 0) {
+    const npx = IS_WIN ? 'npx.cmd' : 'npx'
+    const vitest = (name, extra) =>
+      runPart(name, npx, ['vitest', 'run', ...extra, `--maxWorkers=${WORKERS}`, '--reporter=default', '--reporter=json', `--outputFile.json=outputs/vitest-results.${name}.json`])
+    console.log(`▶ 平行：node project、jsdom ${SHARDS} 個 shard（每組 ${WORKERS} 個 worker）、pytest`)
+    const parts = await Promise.all([
+      vitest('node', ['--project', 'node']),
+      ...Array.from({ length: SHARDS }, (_, i) => vitest(`jsdom-${i + 1}`, ['--project', 'jsdom', `--shard=${i + 1}/${SHARDS}`])),
+      runPart('pytest', process.env.PYTHON || 'python3', ['-m', 'pytest', 'golden', '-q', `--junitxml=${path.relative(ROOT, PYTEST_XML)}`]),
+    ])
+    crashed.push(...parts.filter((p) => p.code !== 0))
+  } else if (!NO_RUN) {
+    const res = run('Vitest', IS_WIN ? 'npx.cmd' : 'npx', [
       'vitest',
       'run',
       '--reporter=default',
       '--reporter=json',
       `--outputFile=${path.relative(ROOT, VITEST_JSON)}`,
     ])
+    if (res.code !== 0) crashed.push({ name: 'Vitest', code: res.code })
     run('pytest', process.env.PYTHON || 'python3', ['-m', 'pytest', 'golden', '-q', `--junitxml=${path.relative(ROOT, PYTEST_XML)}`])
   }
 
-  const ts = parseVitest(VITEST_JSON)
+  const reports = vitestReports()
+  const ts = parseVitestAll(reports)
   const py = parseJunit(PYTEST_XML)
   const tsT = tally(ts.cases)
   const pyT = tally(py.cases)
@@ -214,11 +293,19 @@ function main() {
   }
   console.log('-'.repeat(45))
   console.log(`pass ${counts.pass}｜partial ${counts.partial}｜fail ${counts.fail}｜missing ${counts.missing}`)
+  console.log(`Vitest：${ts.cases.length} 項（${reports.length} 份報告）；pytest golden：${py.cases.length} 項`)
   console.log(`未對應 T-id 的測試：TS ${tsT.unmapped.passed} 通過 / ${tsT.unmapped.failed} 失敗；Python ${pyT.unmapped.passed} 通過 / ${pyT.unmapped.failed} 失敗`)
 
   const problems = []
-  if (!ts.ok) problems.push(`找不到或無法解析 Vitest 報告（${path.relative(ROOT, VITEST_JSON)}）`)
+  if (!ts.ok) problems.push(`找不到 Vitest 報告（${path.relative(ROOT, VITEST_JSON)} 或 vitest-results.<組>.json）`)
   if (!py.ok) problems.push(`找不到或無法解析 pytest 報告（${path.relative(ROOT, PYTEST_XML)}）`)
+  const wanted = EXPECT_REPORTS || (!NO_RUN && SHARDS > 0 ? SHARDS + 1 : 0)
+  if (wanted > 0 && reports.length !== wanted) {
+    problems.push(`Vitest 報告應該有 ${wanted} 份，實際 ${reports.length} 份（${reports.map((f) => path.basename(f)).join('、') || '無'}）：有一組沒跑完`)
+  }
+  // 結束碼非 0 但報告裡沒有任何失敗：worker 被殺掉（記憶體）之類，報告會少掉那些檔案
+  const anyFailed = [...ts.cases, ...py.cases].some((c) => c.status === 'failed') || ts.suiteErrors.length + py.suiteErrors.length > 0
+  if (!anyFailed) for (const p of crashed) problems.push(`${p.name} 結束碼 ${p.code}，但報告裡沒有失敗的測試：可能有 worker 中途結束`)
   for (const e of [...ts.suiteErrors, ...py.suiteErrors]) problems.push(`測試檔載入/收集失敗：${e}`)
   for (const n of [...tsT.unmapped.failedNames, ...pyT.unmapped.failedNames]) problems.push(`未對應 T-id 的失敗：${n}`)
   for (const p of problems) console.warn(`⚠ ${p}`)
@@ -233,4 +320,4 @@ function main() {
   }
 }
 
-main()
+await main()

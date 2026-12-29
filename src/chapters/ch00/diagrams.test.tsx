@@ -55,6 +55,11 @@ const MULT = String.raw`$\times$`
 const KATEX_FONT_SCALE = 1.21
 const MAX_WIDTH_PX = Math.round(1250 * KATEX_FONT_SCALE)
 const MAX_HEIGHT_PX = Math.round(700 * KATEX_FONT_SCALE)
+/**
+ * 高度上限的例外（估計值）：圖 0.14 為了讓縮放不低於 0.8（LR 排版自然寬 1273 px，只縮到 0.7），改成由上到下的兩欄（主 PLL 路徑／LMS 校正迴路）。
+ * 瀏覽器實測自然尺寸 966×822、顯示高 750 px（< 900）；這裡的字寬模型把 KaTeX 的列高估得偏大，所以給它較寬的估計上限。
+ */
+const TALL_OK: Record<string, number> = { CHART_PLL_LOOP: 1000 }
 
 interface Node {
   id: string
@@ -287,7 +292,7 @@ describe('ch00 方塊圖：真正的 mermaid parser 與 renderer', () => {
     const size = svgNaturalSize(svg)
     expect(size.width, `${d.name} 寬 ${Math.round(size.width)} px`).toBeGreaterThan(300)
     expect(size.width, `${d.name} 寬 ${Math.round(size.width)} px`).toBeLessThanOrEqual(MAX_WIDTH_PX)
-    expect(size.height, `${d.name} 高 ${Math.round(size.height)} px`).toBeLessThanOrEqual(MAX_HEIGHT_PX)
+    expect(size.height, `${d.name} 高 ${Math.round(size.height)} px`).toBeLessThanOrEqual(TALL_OK[d.name] ?? MAX_HEIGHT_PX)
   })
 
   it('反面測試：沒有放進 $…$ 的 ASCII「+」相加點會被 Mermaid 畫成「Unsupported markdown」——所以本章的 + 都寫成 $+$（KaTeX）', async () => {
@@ -701,22 +706,22 @@ describe('ch00 方塊圖：和本章公式一致', () => {
     expect(adaptive.F.y, '預測（−）來自相加點下方的 w').toBeGreaterThan(adaptive.S.y)
     // 圖 0.15：Mermaid 把後宣告的子圖畫在前面（上面）。說明文字：Conventional LMS 在上、Sign-Error LMS 在下
     expect((await structure(chartOf('CHART_LMS_VS_SIGN'))).subgraphs.map((g) => g.id)).toEqual(['SGN', 'LMS'])
-    // 圖 0.14：訊號由左向右流（reference → DTC → PD），divider 在 PD 的右邊（回授），LMS 校正迴路在 PD 的右上方，比較器 → GMAC → 更新由左向右
+    // 圖 0.14（TB 兩欄）：訊號由上而下流（reference → DTC → PD），divider（回授）在 PD 的下面，LMS 校正迴路在主路徑的左側，比較器 → GMAC → 更新由上而下
     const pll = await positions(chartOf('CHART_PLL_LOOP'))
-    expect(pll.REF.x, 'reference 在 DTC 的左邊').toBeLessThan(pll.DTC.x)
-    expect(pll.DTC.x, 'DTC 在 PD 的左邊（reference 側）').toBeLessThan(pll.PD.x)
-    expect(pll.PD.x, 'divider（回授）在 PD 的右邊').toBeLessThan(pll.DIV.x)
-    expect(pll.PD.x, '比較器取自 PD 的輸出，在 PD 的右邊').toBeLessThan(pll.CMP.x)
-    expect(pll.CMP.y, 'LMS 校正迴路在主路徑的上方').toBeLessThan(pll.PD.y)
-    // 「x[n]（同一個 code）」標籤和比較器在同一直排：標籤要在比較器的上方（遠離 PD 的那一側）。
-    // 反過來的話，PD → 比較器的 e[n] 線會從標籤後面穿過去，箭頭變成從 x[n] 標籤冒出來接到比較器——看起來像比較器的輸入是 x[n]
-    expect(Math.abs(pll.XT.x - pll.CMP.x), 'x[n] 標籤和比較器在同一直排').toBeLessThan(40)
-    expect(pll.XT.y, 'x[n] 標籤在比較器的上方，不擋住 PD → 比較器的 e[n] 線').toBeLessThan(pll.CMP.y)
+    expect(pll.REF.y, 'reference 在 DTC 的上面').toBeLessThan(pll.DTC.y)
+    expect(pll.DTC.y, 'DTC 在 PD 的上面（reference 側）').toBeLessThan(pll.PD.y)
+    expect(pll.PD.y, 'divider（回授）在 PD 的下面').toBeLessThan(pll.DIV.y)
+    expect(pll.PD.y, '比較器取自 PD 的輸出，在 PD 的下面').toBeLessThan(pll.CMP.y)
+    expect(pll.CMP.x, 'LMS 校正迴路在主路徑的左側').toBeLessThan(pll.PD.x)
+    // 「x[n]（同一個 code）」標籤和比較器在同一排：標籤在比較器的左邊。
+    // PD → 比較器的 e[n] 線從右上方進比較器，不會穿過標籤——否則箭頭看起來像是從 x[n] 標籤冒出來接到比較器，像比較器的輸入是 x[n]
+    expect(Math.abs(pll.XT.y - pll.CMP.y), 'x[n] 標籤和比較器在同一排').toBeLessThan(60)
+    expect(pll.XT.x, 'x[n] 標籤在比較器的左邊，不擋住 PD → 比較器的 e[n] 線').toBeLessThan(pll.CMP.x)
     const src = chartOf('CHART_PLL_LOOP')
     expect(src.indexOf('XT(['), 'XT 要比 CMP 先宣告（決定上下順序）').toBeLessThan(src.indexOf('CMP['))
-    expect(pll.CMP.x).toBeLessThan(pll.G.x)
-    expect(pll.G.x).toBeLessThan(pll.U.x)
-    expect(chartOf('CHART_PLL_LOOP')).toMatch(/^%%\{init: \{"flowchart": \{"nodeSpacing": \d+, "rankSpacing": \d+\}\}\}%%\nflowchart LR\n/) // 兩個框以橫向流程並排（縮小間距，自然寬度才放得進正文欄）
+    expect(pll.CMP.y).toBeLessThan(pll.G.y)
+    expect(pll.G.y).toBeLessThan(pll.U.y)
+    expect(chartOf('CHART_PLL_LOOP')).toMatch(/^flowchart TB\n%%\{init: \{"flowchart": \{.*"nodeSpacing": \d+, "rankSpacing": \d+\}\}\}%%\n/) // 兩個框由上到下並排成兩欄（縮小間距；LR 的自然寬 1273 px 會縮到 0.7）
   })
 
   it('§0.9 比較器 + 累加：統計量的寫法和推導一致（總和 S_N，不是平均；勘誤 E18）', async () => {

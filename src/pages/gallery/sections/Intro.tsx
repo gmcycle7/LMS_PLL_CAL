@@ -2,7 +2,7 @@ import { Callout, Mermaid, ModeGate, SourceTag, Tex, ChRef } from '@/components'
 import type { PresetEntry } from '@/data/types'
 import { ALL_PRESETS } from '@/app/presets'
 import { PREVIEWABLE_EXPERIMENTS } from '../data'
-import { PRESET_FLOW } from '../diagrams'
+import { PRESET_CHECK_FLOW, PRESET_FLOW } from '../diagrams'
 import { JumpButton } from './SlotAudit'
 
 /** preset JSON 的欄位說明（與 src/data/types.ts 的 PresetEntry 一致；index.test.tsx 檢查欄位齊全）。範例值直接讀 #1 的 JSON。 */
@@ -98,7 +98,8 @@ export function Intro() {
           </tbody>
         </table>
       </div>
-      <Mermaid chart={PRESET_FLOW} caption="一個 preset 的兩條路：按「載入並執行」到原頁面做完整實驗；「即時預覽」在 Gallery 內用同一組模型函式重算，並與預期文字比對。" ariaLabel="preset 從 JSON 到卡片、到原頁面或即時預覽的流程圖" />
+      <Mermaid chart={PRESET_FLOW} caption="一個 preset 的兩條路：按「載入並執行」到原頁面做完整實驗；「即時預覽」在 Gallery 內用同一組模型函式重算。兩條路最後用的是同一組函式。" ariaLabel="preset 從 JSON 到卡片、到原頁面或即時預覽的流程圖" />
+      <Mermaid chart={PRESET_CHECK_FLOW} caption="即時預覽算完之後：重算的數值和預期文字逐項比對，必備數值全部相符才標 ok。" ariaLabel="重算數值與預期文字比對的流程圖：相符標 ok，找不到必備數值標 mismatch" />
       <ModeGate min="engineer" summary="為什麼要「重算再比對」（反面測試的動機）">
         <p className="small">
           為什麼要「重算再比對」？因為 preset 的預期文字是人寫的，模型程式之後可能被修改。規格 §17 末段要求一種反面測試：<strong>「模型公式有錯，UI 卻顯示成功」</strong>。如果 Gallery

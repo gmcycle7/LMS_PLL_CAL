@@ -11,6 +11,12 @@ export type Severity = 'high' | 'medium' | 'low'
 export const SEVERITIES: readonly Severity[] = ['high', 'medium', 'low']
 export const SEVERITY_LABEL: Record<Severity, string> = { high: '高 high', medium: '中 medium', low: '低 low' }
 
+/**
+ * 嚴重度長條與圖例的顏色：和勘誤徽章同一套（驗證頁 SEVERITY_VARIANT：high→mismatch 紅、medium→erratum 琥珀、low→neutral 灰）的字色。
+ * 以前 low 用 --info（藍），和行內徽章、驗證頁卡片色條的灰色不一致；src/components/links/erratumSeverity.test.ts 比對這張表。
+ */
+export const SEV_COLOR: Record<Severity, string> = { high: 'var(--danger)', medium: 'var(--warn)', low: 'var(--text-muted)' }
+
 export interface Erratum {
   eid: string
   id: string

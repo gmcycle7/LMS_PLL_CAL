@@ -14,10 +14,6 @@
   "m3_inverted_MHz_tau0.01": [],
   "large_signal_inverted_MHz": [
    [
-    0.5,
-    1.5
-   ],
-   [
     465.5,
     500.5
    ],
@@ -27,7 +23,7 @@
    ],
    [
     965.5,
-    1000.5
+    998.5
    ],
    [
     1465.5,
@@ -43,11 +39,11 @@
    ],
    [
     1965.5,
-    1999.5
+    1998.5
    ]
   ],
-  "n_large_signal_inverted": 145,
-  "n_large_signal_inverted_ac": 5,
+  "n_large_signal_inverted": 140,
+  "n_large_signal_inverted_ac": 0,
   "n_large_signal_inverted_Ponly_ac": null,
   "worst_kP": 0.00075326,
   "worst_kP_at_MHz": 0.5,
@@ -165,10 +161,6 @@
    ],
    [
     958.5,
-    1001.5
-   ],
-   [
-    1003.5,
     1008.5
    ],
    [
@@ -184,9 +176,9 @@
     1999.5
    ]
   ],
-  "n_large_signal_inverted": 344,
+  "n_large_signal_inverted": 345,
   "n_large_signal_inverted_ac": 321,
-  "n_large_signal_inverted_Ponly_ac": 5,
+  "n_large_signal_inverted_Ponly_ac": 0,
   "worst_kP": -0.13974,
   "worst_kP_at_MHz": 83.5,
   "min_kG": 0.0003137,
@@ -265,7 +257,7 @@
   ],
   "n_large_signal_inverted": 309,
   "n_large_signal_inverted_ac": 291,
-  "n_large_signal_inverted_Ponly_ac": 28,
+  "n_large_signal_inverted_Ponly_ac": 12,
   "worst_kP": -0.095683,
   "worst_kP_at_MHz": 67.5,
   "min_kG": 0.00048474,

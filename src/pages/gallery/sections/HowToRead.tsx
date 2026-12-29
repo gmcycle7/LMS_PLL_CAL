@@ -203,12 +203,12 @@ export function HowToRead() {
       >
         <p>
           <strong>先看</strong>最上面：文字數字 <Tex>{'y_{\\mathrm t}'}</Tex> 寫到小數 <Tex>{'n_{\\mathrm d}'}</Tex> 位（科學記號的指數是 <Tex>{'e'}</Tex>），最後一位的半個單位就是
-          <strong>捨入半寬</strong> <Tex>{'\\Delta_{\\mathrm t}'}</Tex>。<strong>再看</strong>第一個菱形：<Tex>{'\\Delta_{\\mathrm t}'}</Tex> 不超過 <Tex>{'|y_{\\mathrm t}|'}</Tex> 的{' '}
+          <strong>捨入半寬</strong> <Tex>{'\\Delta_{\\mathrm t}'}</Tex>。<strong>再看</strong>第一個六角形：<Tex>{'\\Delta_{\\mathrm t}'}</Tex> 不超過 <Tex>{'|y_{\\mathrm t}|'}</Tex> 的{' '}
           <Tex>{`${texNum(100 * PRECISE_REL)}\\%`}</Tex> 才算「夠精確」，這時<strong>接受半寬</strong> <Tex>{'W=k_{\\mathrm{tol}}\\Delta_{\\mathrm t}'}</Tex>（<Tex>{'k_{\\mathrm{tol}}'}</Tex>{' '}
           是容差倍數，原意是 1）；不夠精確的短數字只在「必備數值」時才比，而且要求重算值就等於它。
         </p>
         <p>
-          圖上最後一個菱形就是 F-GA.1 的不等式 <Tex>{'|\\hat y-y_{\\mathrm t}|\\le W'}</Tex>；兩條進入它的路徑只差在 <Tex>{'W'}</Tex> 取哪一個值。
+          圖上最後一個六角形就是 F-GA.1 的不等式 <Tex>{'|\\hat y-y_{\\mathrm t}|\\le W'}</Tex>；兩條進入它的路徑只差在 <Tex>{'W'}</Tex> 取哪一個值。
         </p>
       </Diagram>
       <Steps

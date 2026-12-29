@@ -10,6 +10,8 @@ import { hasMath, mathLabelCount, quotedLabels, renderProblems, unicodeMathInSou
 
 /** 圖原始碼的 TeX 反斜線只寫一次（與 diagrams.ts 的 String.raw 相同） */
 const R = String.raw
+/** 去掉第二行的 `%%{init: …}%%`（版面設定；它的雙引號不是標籤，不能交給標籤檢查） */
+const noInit = (chart: string): string => chart.replace(/^%%\{init:.*\}%%\n/m, '')
 
 // index.test.tsx 為了速度把 mermaid mock 掉了，所以圖的語法、極性與「真的畫得出來」都在這裡用真正的 mermaid 檢查。
 
@@ -99,10 +101,10 @@ describe('Dashboard 的方塊圖（真正的 mermaid）', () => {
       expect(text, c.name).not.toMatch(/Unsupported markdown/)
       expect(text, c.name).not.toContain('$')
       expect(unicodeMathIn(r.plainText), `${c.name} 畫面上 KaTeX 以外的 Unicode 數學`).toEqual([])
-      expect(unicodeMathInSource(c.chart), `${c.name} 原始碼 $...$ 以外的 Unicode 數學`).toEqual([])
-      expect(r.mathCount, `${c.name} KaTeX 公式數`).toBe(mathLabelCount(c.chart))
+      expect(unicodeMathInSource(noInit(c.chart)), `${c.name} 原始碼 $...$ 以外的 Unicode 數學`).toEqual([])
+      expect(r.mathCount, `${c.name} KaTeX 公式數`).toBe(mathLabelCount(noInit(c.chart)))
       expect(r.mathCount, c.name).toBeGreaterThanOrEqual(8)
-      expect(renderProblems(c.chart, r), c.name).toEqual([])
+      expect(renderProblems(noInit(c.chart), r), c.name).toEqual([])
       expect(nodeCount, `${c.name} 節點數`).toBeLessThanOrEqual(14)
       expect(nodeCount, `${c.name} 節點數`).toBeGreaterThanOrEqual(7)
       const shown = plain(text)
@@ -114,8 +116,8 @@ describe('Dashboard 的方塊圖（真正的 mermaid）', () => {
       expect(c.chart.replace(/<br\/>/g, ''), c.name).not.toMatch(/[<;]/)
       for (const e of g.edges) expect((e.text ?? '').trim(), `${c.name} 邊 ${e.start}→${e.end}`).not.toMatch(/^[+\-*]$/)
       // 圖內的數學都是成對的 `$...$`
-      expect(quotedLabels(c.chart).some(hasMath), c.name).toBe(true)
-      for (const label of quotedLabels(c.chart)) expect((label.match(/(?<!\\)\$/g) ?? []).length % 2, `${c.name}：「${label}」的 $ 要成對`).toBe(0)
+      expect(quotedLabels(noInit(c.chart)).some(hasMath), c.name).toBe(true)
+      for (const label of quotedLabels(noInit(c.chart))) expect((label.match(/(?<!\\)\$/g) ?? []).length % 2, `${c.name}：「${label}」的 $ 要成對`).toBe(0)
     }
   }, 120_000)
 
@@ -128,14 +130,23 @@ describe('Dashboard 的方塊圖（真正的 mermaid）', () => {
     expect([...DASH_SYSTEM_FOCUS].sort()).toEqual(Object.keys(SYSTEM_BLOCK_LABEL).sort())
   })
 
-  it('版面：桌機正文欄（約 900px）放得下、不用橫向捲動——三張圖都由上到下，長標籤與菱形裡的字用 <br/> 換行；沒有過長的單行（實際尺寸由 scripts/diagram-audit.mjs 量）', async () => {
+  it('版面：桌機正文欄（約 900px）放得下、不用橫向捲動——三張圖都由上到下，長標籤與判斷格裡的字用 <br/> 換行；沒有過長的單行（實際尺寸由 scripts/diagram-audit.mjs 量）', async () => {
     for (const c of DASH_CHARTS) {
       expect(c.chart, c.name).toMatch(/^flowchart TB/)
-      expect(overlongLines(c.chart), c.name).toEqual([])
+      // 桌機一屏看完：用 %%{init}%% 收緊節點與層級間距，高度才不會超過 900px
+      expect(c.chart, c.name).toMatch(/\n%%\{init: \{"flowchart": \{"nodeSpacing": \d+, "rankSpacing": \d+\}\}\}%%\n/)
+      expect(overlongLines(noInit(c.chart)), c.name).toEqual([])
     }
     // 條件地圖：⑥ 的膠囊接在「PLL 輸出」的下面（OUT -.- C6），不和回授的 w 交叉；其餘五個膠囊在各自方塊的上方或旁邊
     expect(CONDITION_MAP_CHART).toMatch(/OUT -\.- C6\(/)
-    for (const [c, block] of [['C1', 'DSM'], ['C2', 'PLL'], ['C3', 'UPD'], ['C4', 'CMP'], ['C5', 'DTC']]) expect(CONDITION_MAP_CHART, c).toMatch(new RegExp(`${c}\\(.*\\) -\\.- ${block}`))
+    for (const [c, block] of [['C2', 'PLL'], ['C3', 'UPD'], ['C4', 'CMP'], ['C5', 'DTC']]) expect(CONDITION_MAP_CHART, c).toMatch(new RegExp(`${c}\\(.*\\) -\\.- ${block}`))
+    // ① 接在 DSM 的下面（DSM -..- C1：加長的虛線讓膠囊排在更低的一層，省掉最上面一層、也不會被 DTC → PLL 那條線從後面穿過）
+    expect(CONDITION_MAP_CHART).toMatch(/DSM -\.\.- C1\(/)
+    // 宣告順序決定 dagre 的左右排列：這個順序在瀏覽器裡量過，14 條線兩兩不相交；調動之後要重新量
+    const at = (t: string) => CONDITION_MAP_CHART.indexOf(t)
+    const order = ['DSM[', 'DTC[', 'GMAC[', 'UPD[', 'OUT[', 'DSM --> DTC', 'GMAC --> UPD', 'DSM -. ', 'C5(', 'CMP[', 'CMP --> GMAC', 'DTC -- ', 'C6(', 'C2(', 'C3(', 'C4(', 'PLL[', 'DTC --> PLL', 'UPD -- ', 'PLL -- ', 'C1('].map(at)
+    expect(order.every((v) => v >= 0)).toBe(true)
+    expect(order).toEqual([...order].sort((a, b) => a - b))
     // 沒有 subgraph（直向的鏈不需要折列），所以不會有「subgraph 的 direction 被忽略」的問題
     for (const c of DASH_CHARTS) expect(c.chart, c.name).not.toMatch(/subgraph/)
   })
@@ -154,8 +165,8 @@ describe('Dashboard 的方塊圖（真正的 mermaid）', () => {
     expect(CONDITION_MAP_LEGEND).toHaveLength(6)
     // 圖例文字的 $…$ 成對
     for (const row of CONDITION_MAP_LEGEND) expect((row.knobs.split('$').length - 1) % 2).toBe(0)
-    expect(CONDITION_MAP_CHART).toMatch(/DSM --> DTC --> PLL\n/)
-    expect(CONDITION_MAP_CHART).toMatch(/CMP --> GMAC --> UPD\n/)
+    expect(CONDITION_MAP_CHART).toMatch(/DSM --> DTC\n[\s\S]*DTC --> PLL\n/)
+    expect(CONDITION_MAP_CHART).toMatch(/GMAC --> UPD\n[\s\S]*CMP --> GMAC\n/)
     expect(CONDITION_MAP_CHART).toMatch(/UPD -- ".*" --> DTC/)
     expect(CONDITION_MAP_CHART).toContain(R`$x[n-D]$`)
     expect(CONDITION_MAP_CHART).toContain(R`$G = \frac{1}{N}\sum q\cdot x[n-D]$`)
@@ -187,8 +198,8 @@ describe('Dashboard 的方塊圖（真正的 mermaid）', () => {
     const g = await flow(D.CONDITION_FLOW_CHART)
     const q = ['Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'Q6']
     for (let i = 0; i < 6; i++) {
-      // 菱形（判斷）節點，文字含編號與條件名稱
-      expect(g.vertices.find((v) => v.id === q[i])?.type, q[i]).toBe('diamond')
+      // 六角形（判斷）節點，文字含編號與條件名稱；不用菱形：菱形又寬又高，六格疊起來會超過 900px
+      expect(g.vertices.find((v) => v.id === q[i])?.type, q[i]).toBe('hexagon')
       expect(node(g, q[i]), q[i]).toContain(`${CIRC[i]} ${CONDITION_MAP_NAMES[i]}`)
       // 「是」往下一格（最後一格到 OK）；「否」到各自的紅色方塊
       const next = i < 5 ? q[i + 1] : 'OK'

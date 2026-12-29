@@ -1,6 +1,7 @@
 import { fireEvent, render } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { SettingsProvider } from '@/app/settings'
+import { onRevealMiss } from '@/components/links'
 import { anchorIdOf, jumpToFormula, openAncestors, removeToast, showToast, waitForAnchor } from './jump'
 import { Collapsible, ErrataList, erratumHref, ErratumTag, FormulaLink, FormulaLinks, Gate, MatchCount, NoMatch, PageLink, PageLinks, Rich, scrollToId, shortPageLabel, useMode } from './common'
 import { ALL_FORMULAS } from './registry'
@@ -37,12 +38,13 @@ describe('jump：等待錨點出現後捲過去', () => {
     expect(anchorIdOf('F-12.9')).toBe('formula-F-12.9')
   })
 
-  it('錨點稍後才出現（lazy chunk）：輪詢到之後展開祖先 <details>、短暫標示，約 2.6 s 後還原', () => {
-    const scrolls: number[] = []
-    const orig = window.scrollTo
-    window.scrollTo = ((arg: ScrollToOptions) => {
-      scrolls.push(arg.top ?? -1)
-    }) as typeof window.scrollTo
+  it('錨點稍後才出現（lazy chunk）：輪詢到之後展開祖先 <details>、捲過去並短暫標示（共用的 revealAnchor 實作），約 2.4 s 後還原', () => {
+    const scrolls: string[] = []
+    const proto = Element.prototype as unknown as { scrollIntoView?: (arg?: unknown) => void }
+    const orig = proto.scrollIntoView
+    proto.scrollIntoView = function (this: Element) {
+      scrolls.push(this.id)
+    }
     try {
       jumpToFormula('F-12.9')
       vi.advanceTimersByTime(250) // 還沒出現
@@ -52,15 +54,14 @@ describe('jump：等待錨點出現後捲過去', () => {
       const el = document.getElementById('formula-F-12.9') as HTMLElement
       expect((document.getElementById('outer') as HTMLDetailsElement).open).toBe(true)
       expect((document.getElementById('inner') as HTMLDetailsElement).open).toBe(true)
-      expect(el.getAttribute('data-jump-target')).toBe('true')
-      expect(el.style.outline).toContain('3px')
-      expect(scrolls.length).toBeGreaterThanOrEqual(1)
+      expect(el.getAttribute('data-link-target')).toBe('true')
+      expect(scrolls).toContain('formula-F-12.9')
       vi.advanceTimersByTime(3000)
-      expect(el.hasAttribute('data-jump-target')).toBe(false)
-      expect(el.style.outline).toBe('')
+      expect(el.hasAttribute('data-link-target')).toBe(false)
       expect(toast()).toBeNull()
     } finally {
-      window.scrollTo = orig
+      if (orig) proto.scrollIntoView = orig
+      else delete proto.scrollIntoView
     }
   })
 
@@ -80,7 +81,7 @@ describe('jump：等待錨點出現後捲過去', () => {
     expect(toast()).toBeNull()
     document.body.insertAdjacentHTML('beforeend', '<figure id="formula-F-99.9">y</figure>')
     vi.advanceTimersByTime(200)
-    expect(document.getElementById('formula-F-99.9')?.getAttribute('data-jump-target')).toBe('true')
+    expect(document.getElementById('formula-F-99.9')?.getAttribute('data-link-target')).toBe('true')
   })
 
   it('已經是 Research 模式時只給「關閉」；提示會自動消失', () => {
@@ -89,6 +90,31 @@ describe('jump：等待錨點出現後捲過去', () => {
     expect(Array.from(toast()!.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['關閉'])
     vi.advanceTimersByTime(10_000)
     expect(toast()).toBeNull()
+  })
+
+  it('目標在 Beginner 收起的段落（ModeGate 佔位的 data-gate-ids）：立刻通知 onRevealMiss 的訂閱者（不顯示「找不到」小提示）；沒人接手就繼續等到逾時再顯示', () => {
+    document.body.innerHTML = '<span data-mode-gate="" data-min="engineer" data-gate-ids="formula-F-14.24 other">（這一段在 Engineer 模式才展開）</span>'
+    const seen: unknown[] = []
+    let take = true
+    const off = onRevealMiss((m) => {
+      seen.push(m)
+      return take
+    })
+    waitForAnchor('formula-F-14.24', 'F-14.24', { timeoutMs: 800, intervalMs: 100 })
+    vi.advanceTimersByTime(200)
+    expect(seen).toEqual([{ domId: 'formula-F-14.24', reason: 'gated', param: 'f', value: 'F-14.24' }])
+    expect(toast()).toBeNull()
+    vi.advanceTimersByTime(2000)
+    expect(seen).toHaveLength(1) // 已經有人接手：不再重複通知、也不會逾時顯示小提示
+    expect(toast()).toBeNull()
+    // 沒有人接手：gated 的通知被拒絕 → 繼續等，逾時時再通知一次（仍被拒絕）→ 顯示原本的小提示
+    take = false
+    seen.length = 0
+    waitForAnchor('formula-F-14.24', 'F-14.24', { timeoutMs: 800, intervalMs: 100 })
+    vi.advanceTimersByTime(1200)
+    expect(seen.map((m) => (m as { reason: string }).reason)).toEqual(['gated', 'timeout'])
+    expect(toast()!.textContent).toMatch(/找不到公式 F-14\.24 的錨點/)
+    off()
   })
 
   it('新的跳轉會取消舊的；回傳的函式可手動取消（不再顯示提示）', () => {
@@ -139,9 +165,12 @@ describe('common：小元件', () => {
     expect(erratumHref('E13')).toBe('#/verification?e=E13')
     const tags = Array.from(container.querySelectorAll<HTMLAnchorElement>('a.fr-erratum'))
     expect(tags.map((a) => a.getAttribute('href'))).toEqual(['#/verification?e=E01', '#/verification?e=E13', '#/verification?e=E18', '#/verification?e=E99'])
-    expect(tags[0].className).toContain('fr-sev-high')
+    // 顏色交給全站同一套的 c-erratum-link[data-severity]（links/erratumLink.css）；找不到的編號沒有 data-severity
+    expect(tags[0].classList.contains('c-erratum-link')).toBe(true)
+    expect(tags[0].getAttribute('data-severity')).toBe('high')
     expect(tags[0].title).toMatch(/^E01｜/)
-    expect(tags[3].className).toContain('fr-sev-unknown')
+    expect(tags[3].hasAttribute('data-severity')).toBe(false)
+    expect(tags[3].getAttribute('data-missing')).toBe('true')
     expect(tags[3].title).toMatch(/找不到此勘誤/)
     expect(container.querySelector('#empty')!.textContent).toBe('—')
   })

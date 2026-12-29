@@ -890,3 +890,92 @@ Ch05 §5b（`src/chapters/ch05/sections/NonIdeal.tsx`，id `ch05-nonideal`，排
 - **`ErratumLink`／`ChapterErratum`** 改讀索引（提示文字「E44（輕微）：§6–7 Polarity / Delay / Filtered-x」的內容不變）。**`ChapterErratumNote`** 的「官方修正文字」改成延後載入：`loadErratumCorrections()`（`components/chapter/ChapterErratum.tsx` 匯出；動態 `import('@/data/errata.json')`，所有區塊共用同一份 promise，失敗時清掉以便下次重試）。載入前外框 `aria-busy="true"`、徽章與本章的處理方式照常顯示，後面多一個 `span.c-erratum-block-loading`「載入修正文字…」；載入後換成 `details.c-erratum-block-details`；載入失敗顯示「修正文字載入失敗（請重新整理頁面）」；編號不在索引裡（打錯）時不載入、不畫。載入過一次之後才掛載的區塊第一次 render 就有 `details`（不閃「載入中」）。`resetErratumCorrections()` 只給測試用（讓載入前／失敗的畫面可以重現）。整章測試若要檢查官方修正文字，要 `await` 它出現（`findByText('官方修正文字')`）或先 `await loadErratumCorrections()`。
 - **嚴重度顏色只有一套**（以前行內徽章的「輕微」是藍色、驗證頁的是灰色）：準則是 `pages/verification/common.tsx` 的 `SEVERITY_VARIANT`（high→`mismatch` 紅、medium→`erratum` 琥珀描邊、low→`neutral` 灰）。行內徽章（`ErratumLink`、`ChapterErratum`、驗證頁的 `ErratumChip`、Dashboard 的勘誤標記）是 `c-erratum-link` + `data-severity`，`links/erratumLink.css` 把 high／low 換成和 Badge 的 mismatch／neutral **完全相同**的字色、底色、框色；驗證頁勘誤卡片左邊的色條（`verification.css` 的 `.ver-erratum.sev-*`）等於該 variant 的字色。`src/components/links/erratumSeverity.test.ts` 解析 CSS 逐項比對（改任何一邊的顏色而沒改另一邊會失敗）。淺色與深色主題用同一組 CSS 變數，已在兩種主題實際渲染比對過三種嚴重度的字色、底色、框色。`/formulas` 的 `.fr-erratum.fr-sev-*` 與 Dashboard 的嚴重度長條（`SEV_COLOR`）是各自的寫法，沒有跟著改。
 - **`texNum`**：頁面與章節的入口與「驗證頁整數原樣顯示」的例外寫在 `docs/dev-conventions.md` §2.2「數字進 TeX」；行為由 `src/pages/verification/texNum.test.ts` 固定。
+
+## 2026-10-20 新增：Service worker——回訪加速與離線閱讀（offline，wave 6）
+
+- **為什麼**：GitHub Pages 的 `Cache-Control: max-age=600`、只有 gzip；TTL 一過，回訪的每個檔案都要發一次條件請求，離線則完全打不開。現在只在 production build 註冊一個手寫的 service worker（不加套件）。
+- **檔案**：`public/sw.js`（worker 本體，build 時原樣複製到 `dist/sw.js`）、`public/sw-routes.js`（路由判斷的純函式，`sw.js` 以 `importScripts` 載入，掛在 `self.LmsSwRoutes`）、`plugins/swManifest.ts`（資產清單的純函式）、`plugins/swPlugin.ts`（`vite.config.ts` 的 `swManifestPlugin()`：build 結束後把清單寫進 `dist/sw.js` 的 `var BUILD = null /*__SW_BUILD__*/`）、`src/app/swRegister.ts`（註冊、停用開關、定時檢查更新）、`src/app/swUpdate.tsx`＋`swUpdate.css`（更新提示）、`src/main.tsx` 末尾 5 行（`import.meta.env.PROD` 才動態載入 `swRegister`，dev server 與測試完全不碰）。
+- **快取策略**（`routeFor` 決定；種類 `shell`／`immutable`／`font`／`swr`／不攔截）：
+  - `shell`（index.html 與導覽請求）：network-first，用 `cache: 'no-cache'` 向伺服器驗證（略過 600 s 的 HTTP 快取）；離線、5xx、或 4 秒沒回應時用 install 時預快取的那份。**網路取得的 index.html 不寫進快取**：快取裡的 index.html 永遠和預快取的 JS／CSS 同一版，離線不會拼出新 HTML + 舊 chunk。
+  - `immutable`（`assets/<名稱>-<8 碼 hash>.<副檔名>`：js、css、KaTeX／Inter 字型、圖）：cache-first，永久；只存 200 且 `type === 'basic'` 的回應（404 不存，`lazyRetry` 的重試與 reload 才拿得到新檔）。
+  - `font`（沒有 hash 的字型）：cache-first；`swr`（其他 scope 內的 GET，例如 favicon）：stale-while-revalidate。
+  - 不攔截：非 GET、`Range`、跨網域、scope 以外、`sw.js`／`sw-routes.js` 自己（由瀏覽器更新，註冊時 `updateViaCache: 'none'`）。
+- **快取命名**（前綴 `lmspll-`，只動自己的，同 origin 其他專案的快取不碰）：`lmspll-shell-<version>`（一個版本一份，只放 index.html）、`lmspll-assets-v1`（有 hash 的檔案，跨版本共用）、`lmspll-swr-v1`。`version` = index.html 與全部輸出檔名（含 hash）的 SHA-256 前 10 碼；內容沒變就是同一版，不會跳更新提示。
+- **install**：預快取 index.html（`cache: 'reload'`）與 index.html **直接**引用的檔案（entry JS、CSS、四個預載的 KaTeX 字型、favicon；8 個檔案、808,426 B 原始大小），再加上首頁 chunk 與它的靜態相依（見下方「修正回合補充」；合計 29 個檔案、1,663,105 B 原始大小，2026-10-20 建置實測）；lazy 的路由 chunk（約 320 個檔案、20 MB）不預載，第一次被用到時由 cache-first 路由存起來。任何一個檔案抓不到 ⇒ install 失敗、這一版不啟用（舊版照常服務）。**第一次載入**時 SW 還沒接管，首屏已經下載的 chunk 不會經過它：`swRegister` 在 `ready` 後送 `{ type: 'CACHE_URLS', urls }`（`performance` 的 resource 清單，只含 `/assets/`），SW 只接受「清單內、帶 hash、scope 內」的網址並從 HTTP 快取補進 assets 快取。
+- **更新流程**：新版 `sw.js` 的位元組不同 ⇒ 瀏覽器下載並 install ⇒ **不自動 `skipWaiting`**，停在 `waiting` ⇒ `SwUpdatePrompt` 顯示「網站已更新：重新整理」＋「稍後」⇒ 按下去才對 waiting worker 送 `{ type: 'SKIP_WAITING' }`，`controllerchange` 之後 `location.reload()`（4 秒內沒等到也 reload；只有按按鈕的那個分頁 reload）。新版 `activate`：刪掉舊的 `lmspll-shell-*`；assets 快取裡**不在新清單**的舊 hash 刪除（清單內的保留）；`clients.claim()`。第一次安裝（頁面沒有 controller）不是更新，不顯示提示。長時間開著的分頁每小時與每次回到前景呼叫 `registration.update()`。注意 Rollup 的 chunk hash 會隨它 import 的 chunk 傳遞，主 chunk 一變，大半的 lazy chunk 檔名也跟著變，所以更新之後多數 chunk 要重新下載一次（和沒有 SW 時的部署一樣）。
+- **與 `lazyRetry` 相容**：部署後舊 hash 404 ⇒ SW 不存 404 ⇒ `importWithRetry` 重試、再 reload ⇒ reload 是導覽請求，走 network-first，拿到新的 index.html 與新的 hash。快取裡有的舊 chunk 仍由舊 SW 提供，直到新版啟用並把它清掉。
+- **怎麼停用**：(1) 使用者端：DevTools → Application → Service Workers → Unregister，並在 Cache Storage 刪掉 `lmspll-*`；或在 console 執行 `localStorage.setItem('lmspll.sw', 'off')` 後重新整理——`swRegister` 看到 `off` 就不註冊，並呼叫 `disableServiceWorker()`（unregister 全部並刪掉 `lmspll-` 快取）；恢復用 `localStorage.removeItem('lmspll.sw')`。(2) 站方緊急停用（這個自我解除版沒有在真實瀏覽器實測過）：把 `public/sw.js` 換成只含 `self.addEventListener('install', () => self.skipWaiting()); self.addEventListener('activate', (e) => e.waitUntil(self.registration.unregister().then(() => self.clients.matchAll()).then((cs) => cs.forEach((c) => c.navigate(c.url)))))` 的版本再部署（瀏覽器照常更新 sw.js，新版會把自己 unregister）；也可以刪掉 `src/main.tsx` 的註冊區塊，但已經安裝的 SW 不會因此消失，所以還是要先部署上面的自我解除版。
+- **dev／測試**：dev server 與 vitest 不註冊（`import.meta.env.PROD`）；`public/sw.js` 在 dev 的 `BUILD` 是 `null`（沒取代），只做 runtime 快取。測試：`src/app/swRoutes.test.ts`（路由判斷）、`swManifest.test.ts`（清單與佔位字串取代）、`swWorker.test.ts`（用 `src/test/swHarness.ts` 在 vm 裡跑真的 `sw.js`：記憶體版 Cache API、可控 fetch，驗 install／activate／各路由／CACHE_URLS／離線）、`swRegister.test.ts`、`swUpdate.test.tsx`（jsdom，假的 registration／worker）。**真實瀏覽器**的行為（註冊、離線重新整理、更新提示）沒有自動測試，下面的實測用 puppeteer 手動做過。
+- **實測**（2026-10-20，`npx vite build` → 模擬 GitHub Pages 的靜態伺服器：`/LMS_PLL_CAL/` 前綴、`max-age=600`、ETag／304；headless Chrome，每個情境一個全新的 browser context；章節頁 `#/ch/05`，伺服器端命中次數）：
+
+| 情境 | 沒有 SW | 有 SW |
+|---|---|---|
+| 第一次載入（冷） | 48 個請求 | 51 個（多的是預快取與 `CACHE_URLS`，大多命中 HTTP 快取） |
+| 回訪，TTL（600 s）內 | 0 | 3（index.html 的 304、`sw.js`、`sw-routes.js` 的更新檢查，都是 304） |
+| 回訪，TTL 過期後（`max-age=0` 模擬） | 53（全部 304） | 2（index.html 的 304、favicon 的背景更新） |
+| 離線重新整理章節頁／首頁（全新 profile，只在線上開過 `#/ch/05`） | 打不開（逾時） | 兩者都能開（首頁 chunk 與其靜態相依在 install 時預快取），章節頁的公式正常渲染（2,684 個 `.katex`） |
+| 離線開沒造訪過的 `#/ch/09`、`#/ch/12`、`#/lab` | 打不開 | 也打不開：外框（標題、側欄）正常，內容區顯示 ErrorBoundary 的「重新載入頁面」，因為那幾個路由 chunk 從來沒下載過，沒有東西可以從快取拿 |
+
+  更新：伺服器換成改過一個檔案的新版建置後 `registration.update()` ⇒ 出現「網站已更新」提示（舊版頁面在等待期間照常可用）⇒ 按「重新整理」⇒ 新 SW 接管、舊的 `lmspll-shell-*` 刪除、舊 hash 全部清掉（剩 0 個不在新清單的檔案）、離線仍可開。同一版本再檢查更新不會出現提示。`vite preview --base /LMS_PLL_CAL/` 下 scope 為 `/LMS_PLL_CAL/`、註冊後 `activated` 且接管頁面。主 chunk 只多了 `import.meta.env.PROD` 的 5 行；`swRegister-*.js` 是獨立的 lazy chunk（3,195 B、gzip 1,670 B）加 518 B 的 CSS，`sw.js` 18.6 KB（含 323 個檔名的清單）、`sw-routes.js` 4.0 KB。
+- **已知限制**：離線保證「首頁」（預快取）與「看過的頁面」（連同它用到的共用 chunk 與字型）；沒看過的章節離線時顯示 ErrorBoundary。要整站離線得預載全部路由 chunk 與它們的相依 chunk（含 Mermaid、Plotly，合計約 20 MB），目前沒做（要做的話，建置時從 `bundle` 輸出的 `imports`／`dynamicImports` 展開依賴圖，並只在 Wi-Fi／非 `saveData` 時於閒置預載）。Safari 在 7 天沒互動後會清掉 SW 的快取（ITP）。`vite build` 之外的方式（直接複製 `public/`）部署時 `sw.js` 的 `BUILD` 是 `null`，只有 runtime 快取、沒有預快取。
+
+## 2026-10-20 新增：深連結進 Beginner 收起的段落、跳轉去重、嚴重度顏色統一、逐步結論標籤、章節卡思考題進度（ux-links，wave 6）
+
+- **問題**：`?f=F-14.24`、`?a=<id>` 的目標若在 `ModeGate` 裡，Beginner 的 DOM 只有一行佔位、沒有那個 id，跳轉靜靜失敗（ch05、ch07、ch14 都有）。
+- **ModeGate 局部展開**（`src/app/settings.tsx` + `src/components/links/modeGate.ts`）：
+  - Beginner 的佔位帶 `data-mode-gate`、`data-min`、`data-gate-ids`（這一段裡的 DOM id，空白分隔）。id 的來源：`ids` prop（選填，字串陣列，例如 `ids={['formula-F-14.24']}`）＋ `collectDomIds` 自動掃描 children 的 JSX（原生元素的 `id`、元件的 `id`；`F-` 開頭的元件 id，例如 `<TexBlock id="F-14.24">`，另外收 `formula-F-14.24`；巢狀 ModeGate 的 `ids`）。**掃描不到的**：id 在別的元件函式裡面才渲染（`<S5Mismatch />` 內部的公式）——要讓提示認得就手動給 `ids`，否則提示退回「展開這一頁收起的段落」。
+  - `expandGates({ ids })`／`expandGates({ all: true })`：只在**目前這個路由路徑**、這一次瀏覽把含有這些 id 的段落（巢狀的一起）或這一頁所有收起的段落展開；`ModeGate` 用 `useSyncExternalStore` 訂閱。換了路徑就視為沒展開，**不寫 localStorage、不改全站模式**。`resetGateExpansion()` 清掉（測試用）。
+  - Engineer 模式下 `min="research"` 的段落仍然不渲染、也沒有佔位（原有設計），所以不在這個機制內。
+- **提示 `GateRevealHint`**（`src/components/links/GateRevealHint.tsx`，由 `AnchorDeepLink` 掛載，PageFrame 每頁都有）：目標在佔位的 `data-gate-ids` 裡 → **立刻**出現固定在畫面下方的提示「這一條在 Engineer 模式才展開」＋［展開這一段並跳過去］＋［改成 Engineer 模式（全站）］＋［關閉］（同時把那個佔位捲到畫面並標示）；`data-gate-ids` 沒有命中但等到逾時（6 s）頁面上仍有佔位 → 「這一頁有 Beginner 模式收起的段落」＋［展開這一頁收起的段落並跳過去］。按下展開 → `flushSync(expandGates)` → `revealAnchor`；目標晚一點才畫就 `waitAndReveal` 等 3 s，仍找不到顯示「展開之後還是找不到」。第二個按鈕是 `setMode(min)`（全站、寫入 localStorage）。沒有收起的段落時完全不介入（呼叫端照舊處理「找不到」）。
+- **anchor.ts 新 API**：`waitAndReveal(domId, { timeoutMs, intervalMs, onReveal, onMiss })`——`onMiss(reason)`：`'gated'`（目標在收起的佔位裡，第一次輪詢就通知）或 `'timeout'`；回傳 `false` 表示沒人處理（gated 時繼續等到逾時）。`onRevealMiss(listener)`／`notifyRevealMiss(miss)`（listener 回傳 true = 接手）；`gatePlaceholderFor(domId)`、`allGatePlaceholders()`、`openAncestors`（原本就有，現在 `/formulas` 也用它）。`revealFromRoute` 已經把 `onMiss` 接到 `notifyRevealMiss`。
+- **`pages/formulas/jump.ts` 去重**：展開祖先 `<details>`、輪詢、捲動、標示與位置校正全部改用 `anchor.ts`（`waitAndReveal`／`scrollToElement`）；`jump.ts` 只留「同一時間一個跳轉工作」與逾時的小提示（`showToast`，可一鍵切 Research 並重試）。逾時而且頁面有收起的段落時，改由 `GateRevealHint` 接手（不再顯示「找不到錨點」的小提示）。對外簽章不變（`jumpToFormula`、`waitForAnchor`、`anchorIdOf`、`openAncestors`、`showToast`、`removeToast`）；標示屬性從 `data-jump-target`＋inline outline 改成共用的 `data-link-target`（`links.css`）。
+- **勘誤嚴重度顏色**：`/formulas` 的 `ErratumTag`、papers 的 `ErratumNote` 改成 `c-erratum-link` + `data-severity`（和 `ErratumLink` 同一套 CSS），`formulas.css` 的 `.fr-sev-*` 刪除；Dashboard 嚴重度長條的 `SEV_COLOR`（現在在 `dashboard/summaries.ts`）low 由 `--info` 改成 `--text-muted`，三個嚴重度的顏色 = 對應 Badge variant 的字色。**取代**上一節（2026-10-19「嚴重度顏色只有一套」）最後一句「`/formulas` 與 Dashboard 是各自的寫法」。`erratumSeverity.test.ts` 擴充涵蓋三處（色表、CSS 不再有自己的 `--b-*`、原始碼帶 `c-erratum-link` + `data-severity`），`erratumSeverityUses.test.tsx` 在 jsdom 驗證三種元件實際渲染出的 class 與 `data-severity`。
+- **`HandCalcStep.claim`（選填）**：`'exact' | 'approx' | 'research'`，`HandCalc` 在該步的說明文字前顯示 `ClaimTag`（`.c-step-claim`）；沒給就不顯示。題目層級的 `claim` 維持「最弱的那一步」。已套用：`HC-LAB.1`（前 9 步＝特徵值與條件數 `exact`，`K_q`、`μ_max`、`τ_slow` 三步 `approx`）、`HC-05.9`（前 11 步＝η 到 √F `exact`，`K_eff` 與 `N(h)/N(0)` 兩步 `approx`）。要套用到別題：在步驟物件加 `claim: 'exact' | 'approx'`，並在步驟的 `why` 說明理由（`HandCalc.test.tsx` 的「逐步結論標籤」有範例）。
+- **章節卡思考題進度**：Dashboard 章節卡（Engineer／Research）與章節表（Beginner）用 `ChapterQuiz`（`useQuizStats`，和骨幹卡同一份資料）顯示「思考題 2/5（答對 1）」，**只在有作答時**顯示（沒答過不佔位）。
+
+### Service worker 修正回合補充（offline，wave 6）
+
+- **首頁預快取**：首頁是 `lazyWithRetry(import('../pages/dashboard/index.tsx'))`，不在 index.html 的直接引用裡；從分享的章節連結進站的讀者離線時回不了首頁。`plugins/swManifest.ts` 的 `dashboardPrecache(chunks)` 在 `generateBundle` 取 `facadeModuleId` 以 `/src/pages/dashboard/index.tsx` 結尾的 chunk，連同遞移的靜態 `imports` 與 `viteMetadata.importedCss`（不展開 `dynamicImports`，Mermaid／Plotly 不進預快取），經 `buildSwManifest(..., extraPrecache)` 附加在 `precache` 後面（不在 bundle 的丟掉、已有的不重複）。預快取從 8 個檔案增加到 29 個。實測（全新 profile，只在線上開過 `#/ch/05`，關掉伺服器後重新整理 `#/`）：h1 正常、沒有 ErrorBoundary。
+- **更新提示文案**：舊 SW 的 shell 是 network-first，部署後第一次導覽就已經拿到新 index.html，等待中的新 SW 只影響離線快取；文案因此改成「網站已更新：重新整理以啟用新版與其離線快取」。
+
+### 深連結進收起段落：審查補充（ux-links，wave 6）
+
+- `collectDomIds` 也認得章節的 `<Hand id="HC-14.10">`（另外收 `handcalc-HC-14.10`，即 HandCalc 的 `<section id>`）。實測 Beginner 模式下 ch05／ch07／ch14 所有被收起的公式與具名錨點（`formula-*`、`handcalc-*`）都在某個佔位的 `data-gate-ids` 裡，提示會立刻出現（不必等 6 s 逾時）。
+
+## 2026-12-28 新增：Mermaid 圖型白名單、案例頁的延後資料、收緊的 bundle 預算（bundle，wave 6）
+
+### Mermaid 圖型白名單
+
+- **為什麼**：Mermaid 11 在 `mermaid.core.mjs` 以 `import("./chunks/mermaid.core/<模組>-<hash>.mjs")` 載入每一種圖型，Rollup 因此把 21 種全部打包，包括本站從來不畫的 gitGraph、architecture、mindmap（後兩者帶著 444 KB 的 cytoscape）。
+- **白名單**：`src/components/mermaidDiagrams.ts` 的 `MERMAID_BUNDLED = ['flowchart', 'sequence', 'state', 'pie']`。同一個檔案的 `MERMAID_DIAGRAM_TYPES` 是「圖型 id ↔ 原始碼關鍵字 ↔ Mermaid 模組名稱」的對照表（對應 mermaid 11.4.1）。這個檔案沒有任何 import，`vite.config.ts`、`Mermaid` 元件與 `mermaidTestUtils.ts` 讀的是同一份。
+- **build**：`plugins/mermaidWhitelist.ts` 的 `mermaidDiagramWhitelist()`（`apply: 'build'`）在 `resolveDynamicImport` 把白名單以外的模組換成虛擬 stub（chunk 檔名 `mermaid-unbundled-<模組>-<hash>.js`，18 個、每個約 220 B）；原模組沒有人 import，它獨占的依賴也就不會進 dist。只攔 `mermaid.core.mjs` 的**動態** import，共用的 `chunk-*.mjs` 與 dagre 不受影響。stub 一執行就丟出「這個圖型沒有打包進本站：<id>。要用它請把 '<id>' 加進 …」。build 結束時檢查白名單的每個模組都出現過；mermaid 升級後改名就讓 build 失敗，不會悄悄把所有圖換成 stub。
+- **dev server 與測試**沒有經過 Rollup，所以 `renderMermaid`（`Mermaid.tsx`）與 `renderMermaidForTest` 在呼叫 Mermaid 之前先用 `unbundledMermaidDiagram(source)` 檢查，丟出同一句錯誤；圖的位置顯示既有的「Mermaid 圖解析失敗」。不認得的關鍵字（打錯字）不攔，照舊由 Mermaid 報語法錯誤。
+- **新增圖型**：把 id 加進 `MERMAID_BUNDLED` → `npx vite build` → `node scripts/check-bundle-size.mjs dist`（必要時在 PR 說明並調整 BUDGETS、更新基準檔），並更新 `mermaidDiagrams.test.ts` 裡寫死的白名單。
+- **pie 的代價**：目前站上沒有任何一張 pie（唯一的原始碼在 `diagramText.test.ts`，只測文字版的解析器），而它是白名單裡唯一需要 `@mermaid-js/parser` 的圖型：`pieDiagram-*.js` 352,225 B。它是延後載入的 chunk，讀者不會下載到；確定不用 pie 的話，從白名單拿掉可以讓總和再少約 0.35 MB。
+- **驗證**：`mermaidDiagrams.test.ts`（對照表與安裝的 mermaid 一致、plugin 的判定、stub 內容、全站掃描只用白名單圖型）、`Mermaid.test.tsx`（元件的錯誤畫面）。沒有自動測試的是真的 build 結果：2026-12-28 以 `vite preview` 開 dist、在 headless Chrome 直接呼叫打包後的 Mermaid，flowchart／graph／sequenceDiagram／stateDiagram-v2／stateDiagram／pie 都畫得出 SVG，其餘 17 種都丟出上面那句錯誤。
+
+### 案例頁 `/case/sspll` 的延後資料（`src/pages/case-sspll/lazyData.ts`、`CaseDataGate.tsx`）
+
+- **哪些檔案**：`pred_vs_sim.json`（`'pred'`）、`ditherNumbers.json`（`'ditherNum'`）、`sim_dither_extract.json`（`'dither'`），各自一個 chunk（162,028／102,607／16,492 B）。`params`、`worked_examples`、`gos_dense_scan`、`docNumbers` 仍由 `data.ts` 同步 import。數字與原本完全相同，載入時照樣過 `loadWebJson` 的結構驗證。
+- **`PRED`、`DITHER_NUM`、`DITHER`** 名稱不變，但現在是 `deferredCaseData(kind)` 的替身（Proxy）：資料到齊後和原物件一樣用；還沒載入就讀欄位會丟出說明該怎麼做的錯誤。所以**不可以在模組頂層讀它們的欄位**（`CodeSourceLab.tsx` 的 `CODE_TAU` 因此寫成常數 0.05，由 `caseDataGate.test.tsx` 核對等於 golden 的 `tau_dead`；`TWO_STAGE_DZ` 改成函式 `twoStageDeadZoneScore()`）。
+- **`<CaseDataGate needs={['pred']} anchors={[{ id: 'cs-7', title: '…', level?: 2 | 3 }]}>`**：資料到齊前在原位放同 id、同標題的佔位（`section.cs-deferred[data-deferred][aria-busy]`），目錄、深連結與 JumpTo 都找得到；到齊後換成 children。捲到佔位之後佔位被換掉，會對新的同 id 元素再捲一次（使用者自己捲動過、或超過 6 s 就不搶）。只有一小格要用資料時改用 `useCaseData(['pred'], watchId)` 自己處理 `status`（§0 的結論表）。
+- **什麼時候載入**：佔位離視窗不到 900 px；網址帶 `?a=`／`?f=`（一次載入全部三個，因為目標可能在任何一節）；`beforeprint`；點了指向還沒渲染的錨點的 JumpTo。沒有 `IntersectionObserver` 的環境（jsdom）立刻載入。
+- **測試**：會渲染這一頁或讀這三個物件的測試先 `beforeAll(() => loadAllCaseData(), 60_000)`。
+- **實測**（2026-12-28，`vite preview`、1280×900、headless Chrome）：第一次載入不捲動時三個檔案都沒有下載；從目錄跳到 §10b、§16、§7 與 7 個深連結（含 `?a=cs-15-4`、`?f=F-CS.21`）的目標都停在視窗頂端下 68–69 px（和改之前的 build 相同），Beginner 模式的目錄跳轉也一樣。
+- **首屏之後的補載**：進頁面 2.5 s 之後、主執行緒閒置時把還沒載入的節也載進來（`afterFirstScreen`），所以瀏覽器的頁內搜尋（Ctrl+F）找得到後面各節的文字。**已知限制**：在那之前，或讀者開了「節省數據」時，還沒捲到的節只有標題，Ctrl+F 找不到；網路慢時太早按列印，預覽可能還是佔位，再開一次即可。
+
+### bundle 大小（main 32ef38a → wave 6 工作樹，同一台機器各建置一次）
+
+| 項目 | 之前 | 之後 | 新預算 |
+|---|---:|---:|---:|
+| 所有 JS 總和 | 19,059,077 B（227 個檔案） | 17,895,945 B（218 個檔案） | 18,800,000 B |
+| `page-case-sspll`（最大的非 plotly chunk） | 1,073,081 B（gzip 348,692 B） | 798,135 B（gzip 272,542 B） | 880,000 B |
+| Plotly | 1,385,481 B | 1,385,481 B | 1,530,000 B（沒有動） |
+
+Mermaid 的部分約 −1.20 MB。總和的預算小於「白名單失效」時的大小（約 19.1 MB），plugin 若悄悄不作用，`check-bundle-size` 會失敗。
+
+## 2026-12-29 整合補記（wave 6）
+
+- 前面 `diagramText.test.ts` 說明裡的 fixture 張數已過時：現在是 ch05（28 張）與 ch11b（7 張，拆圖後多了 `CHART_INL_LMS`）。
+- `scripts/diagram-audit.mjs`、`scroll-audit.mjs`、`screenshots.mjs` 會自己對頁面派送 `beforeprint`／`afterprint` 並等 `[data-deferred]` 消失，案例頁的路由直接用 `/case/sspll` 即可量到全部的圖（不必再加 `?a=symbols`）。
+- `erratumSummary`（`pages/formulas/errata.ts`）與 Dashboard 勘誤清單的 `title` 先過 `accessibleText`：`errata.json` 的 `$…$` 不會以 LaTeX 原始碼露在提示文字裡。

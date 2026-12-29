@@ -352,6 +352,7 @@ it('整章可渲染', () => {
 - 無障礙名稱（aria-label、title、aria-valuetext、`<option>`）一律用 `accessibleText`（`@/components`，會把 `$…$` 轉成可念的文字），不用 `stripMathDelimiters`（它保留 TeX 原始碼，只用在 id、檔名、程式碼與報告）；`CodeCompare` 的分頁標籤可以含 `$…$`。
 - ARIA 模式（細節與 API 見 `docs/dev/infra-api.md`「ARIA 模式、表格標題、觸控目標、404 與頁面標題」）：分頁一律 `role=tablist/tab/tabpanel` 並用 `useRovingTabs`（roving tabindex、←→／Home／End）；每張 `<table>` 要有 `<caption>`（可 `c-sr-only`）與 `<th scope>`；純顯示的徽章不可聚焦（沒有 `tabIndex`）、tooltip 以 `aria-describedby` 連結並可用 Esc 關閉；≤ 600 px 的互動元素至少 24×24 px、輸入框字級 16 px；頁面藏在 `ModeGate` 後的內容要給 `summary`。
 - 圖的文字替代：每張方塊圖（`Mermaid`、`SystemMap`）下方有收合的「文字版」（節點、連線、群組），每張 `Plot` 下方有「看數據」（每條曲線的點數、x 範圍、y 的最小／最大／首值／末值）；`<figure aria-describedby>` 指到它，內容惰性渲染。新的圖元件要走 `DiagramFrame` 的 `chart`／`textModel`，不要自己再包一層；Plot 的 modebar 鍵盤聚焦不到，等價的按鈕在 `.c-plot-kbar`。細節與限制見 `docs/dev/infra-api.md`「圖的文字替代」。
+- 勘誤文字的數學（wave 6）：`src/data/errata.json` 的 `location`／`problem`／`correction`／`evidence` 一律用 `$…$` 寫 LaTeX（`$w^*=a+c\cdot E[x^4]/E[x^2]=67/50=1.34$`、`$\sigma_v$`、`$3.456\times 10^{-4}$`），中文與英文術語留在 `$` 外，JSON 字串裡的反斜線要寫成 `\\`。只改記號，不改數字與意思：證據引用的數字要逐字留在欄位裡（`acceptance.ts` 的 `refText` 由 `acceptance.test.ts` 檢查；負號是 U+2212、千分位的 `75,091` 留在 `$` 外），中文敘述、數字與關係／加減符號和 `docs/validation.md`（仍是 Unicode 原文）同一條的同一欄相同（`src/data/errataText.test.ts` 比對；英文字母與括號不在比對範圍）。程式碼識別字用 `$\texttt{gm\_mode}$`。顯示一律過 `mathText`（`ErrataBrowserBody` 的四欄、`ChapterErratumNote` 的官方修正文字）；放進 `title`／`aria-label` 這類純文字屬性時要先過 `accessibleText`。全站搜尋與勘誤瀏覽器的搜尋框都用 `normalizeSearch`，所以 `σ_v`、`\sigma_v`、`sigma v` 找得到同一批；`clip`（buildIndex）不會把一段 `$…$` 從中間截斷。
 
 ## 8. 審查腳本（改了畫面就要跑）
 
@@ -366,8 +367,8 @@ npm run dev          # 另一個終端機；預設 http://localhost:5173（腳�
 | 腳本 | 用途 | 旗標（括號內是預設值） |
 |---|---|---|
 | `screenshots.mjs` | 截圖，PNG 用來**親眼看**：文字有沒有被切掉或重疊、連線有沒有不必要的交叉、淺深色主題、手機版 | `--base`（`http://localhost:5173`）、`--out`（`outputs/shots`）、`--routes`（`/`）、`--theme light,dark`（`light`）、`--viewport desktop,mobile,wide,xwide`（`desktop`；`xwide` = 1720×950，頁內目錄才會變成右側欄）、`--mode beginner\|engineer\|research`（`engineer`）、`--shots`（`top`）、`--only 3,7`（序號從 1 起算，與 diagram-audit 相同）、`--chrome` |
-| `diagram-audit.mjs` | 量每張方塊圖的自然寬×高、縮放倍率、超出版面的寬度；標出畫不出來（ERROR）與 `Unsupported markdown` | `--base`、`--routes`、`--viewport desktop\|mobile`（`desktop`）、`--mode`（`research`）、`--json <檔>`、`--chrome` |
-| `scroll-audit.mjs` | 找出所有真的會出現捲軸的區塊並分類（見下） | `--base`、`--routes`、`--viewport desktop\|mobile`（`desktop`）、`--mode`（`research`）、`--formulas`（另外列出比欄位寬的獨立公式）、`--json <檔>`、`--chrome` |
+| `diagram-audit.mjs` | 量每張方塊圖的自然寬×高、縮放倍率、超出版面的寬度；標出畫不出來（ERROR）與 `Unsupported markdown` | `--base`、`--routes`、`--viewport desktop\|mobile`（`desktop`）、`--mode`（`research`）、`--json <檔>`、`--chrome`、`--strict`（有超出、ERROR、UNSUPPORTED，或畫出來高於 `--max-height`（900）、縮放小於 `--min-scale`（0.8）的圖就以結束碼 1 結束） |
+| `scroll-audit.mjs` | 找出所有真的會出現捲軸的區塊並分類（見下） | `--base`、`--routes`、`--viewport desktop\|mobile`（`desktop`）、`--mode`（`research`）、`--formulas`（另外列出比欄位寬的獨立公式）、`--json <檔>`、`--chrome`、`--strict`（有 DIAGRAM／TINY／VERT，或加了 `--formulas` 時桌機上有過寬的公式，就以結束碼 1 結束） |
 | `reading-time.mjs` | 量每章在三種學習模式下看得到的內容量（中文字數、獨立公式、圖、實驗），算閱讀時間並印出可貼回 `chapterMeta.ts` 的 `reading` 物件（§1.4） | `--base`（`http://localhost:5173`）、`--routes`（全部 17 個章節頁）、`--modes beginner,engineer,research`（三種）、`--out`（`outputs/reading-time.json`）、`--chrome` |
 | `dom-eval.mjs` | 開一頁、等方塊圖畫完，在頁面裡執行一段 JS 並印出回傳值（量元素數量、文字、尺寸） | `node scripts/dom-eval.mjs <網址> '<JS 函式主體>' [mobile]`；網址要含 hash（`http://localhost:5173/#/ch/05`），**要 `return` 結果**（內容會包在 `async` 函式裡），不設定學習模式 |
 
@@ -410,9 +411,16 @@ node scripts/screenshots.mjs --routes /ch/05 --mode beginner --viewport mobile -
 node scripts/dom-eval.mjs 'http://localhost:5173/#/ch/05' 'return document.querySelectorAll("figure.c-mermaid").length'
 ```
 
-驗證管線是另一件事：`node scripts/verify.mjs [--no-run] [--strict]`（等於 `npm run verify`）跑 Vitest 與 pytest，依測試名稱中的 T-id 更新 `src/data/verification-status.json`（`--no-run` 只解析 `outputs/` 內既有的報告；`--strict` 把未對應 T-id 的失敗與無法載入的測試檔也視為失敗）。只有 TypeScript 與 Python 兩邊都通過的 T-id 才會標成 verified。
+驗證管線是另一件事：`node scripts/verify.mjs [--no-run] [--strict] [--shards=N] [--workers=M] [--expect-reports=K]`（不帶旗標等於 `npm run verify`）跑 Vitest 與 pytest，依測試名稱中的 T-id 更新 `src/data/verification-status.json`（`--no-run` 只解析 `outputs/` 內既有的報告；`--strict` 把未對應 T-id 的失敗與無法載入的測試檔也視為失敗；`--shards=N` 讓 node project、jsdom 的 N 個 shard 與 pytest 平行跑，每組 `--workers=M` 個 worker，測試一項不少，每組的輸出在 `outputs/verify-<組>.log`；`--expect-reports=K` 要求剛好收到 K 份 Vitest 報告，CI 合併時用）。它跑的就是整套測試，所以發布前跑 `npm run verify:all`（= `--strict --shards=4 --workers=2`）一次即可，不必另外再跑 `npm test`。只有 TypeScript 與 Python 兩邊都通過的 T-id 才會標成 verified。
 
 **建置大小（`scripts/check-bundle-size.mjs`）**：`npx vite build && node scripts/check-bundle-size.mjs dist` 檢查 plotly／最大非 plotly chunk／所有 JS 總和的位元組預算（超過就失敗），並和 git 裡的 `scripts/bundle-baseline.json` 比較，成長超過 10% 只警告。合併了大量內容、或刻意升級套件之後，重建並執行 `node scripts/check-bundle-size.mjs dist --update-baseline` 更新基準檔，再把更新後的檔案一起 commit。`--self-test` 只驗證判定邏輯。路由 chunk 的檔名是 `chapter-chNN-*`／`page-<名稱>-*`（`vite.config.ts` 的 `chunkFileName`），表格裡看得出是哪一章或哪一頁變大。
+
+**建置大小：wave 6 的預算、Mermaid 白名單與案例頁的延後資料**
+
+- 預算（`BUDGETS`）：plotly 1,530,000 B、最大的非 plotly chunk 880,000 B（實測 798,135 B，`page-case-sspll`）、所有 JS 總和 18,800,000 B（實測 17,895,945 B；用實測 +5%，因為 +10% 會比舊的 19,400,000 B 還寬）。預算只往下調，要調高在 PR 說明理由。
+- **Mermaid 只打包白名單裡的圖型**：`src/components/mermaidDiagrams.ts` 的 `MERMAID_BUNDLED`（`flowchart`（含 `graph`）、`sequence`、`state`、`pie`）。要用新的圖型（例如 `gantt`），先把它的 id 加進這個常數，再重新 build、看 `check-bundle-size` 的結果；忘了加的話，dev server、測試與部署後的網站都會在那張圖的位置顯示「這個圖型沒有打包進本站：gantt…」，`mermaidDiagrams.test.ts` 的全站掃描也會失敗。升級 mermaid 之後先跑 `npx vitest run src/components/mermaidDiagrams.test.ts --project node`（對照表要涵蓋新版的每一個動態 import）再 build（白名單的模組改名時 build 會失敗並指出要改哪裡）。
+- **大型 JSON 不要在頁面模組裡靜態 import**：案例頁的 `pred_vs_sim`、`ditherNumbers`、`sim_dither_extract` 走 `case-sspll/lazyData.ts`，讀它們的區塊包在 `CaseDataGate` 裡（用法見 `docs/dev/infra-api.md`「Mermaid 圖型白名單、案例頁的延後資料」）。
+- **量案例頁時要先讓資料到齊**：第一次載入時 §7 以後讀資料的節是佔位。三支審查腳本會先送 `beforeprint` 並等 `[data-deferred]` 從頁面上消失（核對：`/case/sspll` 要量到 42 張圖）；自己寫的腳本要照做。
 
 ### CI 怎麼跑測試（`.github/workflows/`；2026-10-19）
 
@@ -420,7 +428,8 @@ node scripts/dom-eval.mjs 'http://localhost:5173/#/ch/05' 'return document.query
 |---|---|---|---|
 | `ci.yml` 的 `unit` job | PR、push 到 main | `npx vitest run --project node`（`src/**/*.test.ts`，約 129 檔、2,800 項） | 是（`ci-ok` 彙整） |
 | `jsdom-tests.yml` | push 到 main、每週一 03:00 UTC、`workflow_dispatch` | `npx vitest run --project jsdom --shard=i/4 --maxWorkers=2`（`src/**/*.test.tsx`，約 150 檔、3,677 項，4 個 shard 平行，每個 `timeout-minutes: 30`） | 否（不擋 PR，也不擋部署：`deploy.yml` 只等 `ci.yml`） |
-| `verify-status.yml` | 每週一 02:00 UTC | `npm run verify`（兩個 project 全跑 + pytest），比對 `src/data/verification-status.json` | 否 |
+| `verify-status.yml` | 每週一 02:00 UTC、`workflow_dispatch` | node project、jsdom 的 4 個 shard 與 pytest 各一個 job 平行跑，最後一個 job 用 `verify.mjs --no-run --strict --expect-reports=5` 合併報告並比對 `src/data/verification-status.json` | 否 |
+| `layout-audit.yml` | 改到畫面的 PR、每週一 04:00 UTC、`workflow_dispatch` | 用真的 Chrome 開正式建置，27 頁分 10 組平行跑 `diagram-audit.mjs --strict` 與 `scroll-audit.mjs --strict`（桌機加手機） | 否（版面退步會亮紅燈，但不擋部署） |
 
 - **為什麼 jsdom 不擋 PR**：整章 smoke test 一次渲染上千個 KaTeX、Mermaid、手算題與 inline worker，單一測試的逾時設在 120–600 s，GitHub runner 只有 2–4 vCPU；擋 PR 會讓每個 PR 等很久，還會因逾時偶發失敗。改成 push 到 main 之後與每週各跑一次，壞掉時下一輪就看得到。穩定幾週之後可以改成 PR 上只跑「有改到的檔案」（`vitest run --changed origin/main --project jsdom`），目前還沒有做。
 - **改了章節或共用元件的 PR**：本機跑 `npx vitest run <相關檔案> --maxWorkers=2`，或到 Actions 頁面手動觸發「jsdom tests」並選你的分支（`workflow_dispatch`）。
@@ -447,3 +456,32 @@ node scripts/dom-eval.mjs 'http://localhost:5173/#/ch/05' 'return document.query
 4. 有 seed 與隨機性的實驗，Monte Carlo 欄要做多 seed（≥ 8，`deriveSeed(seed, r)`）的統計（平均、CI）與判定；確定性的實驗標 `'n/a'` 並說明是確定性的。有定點模型的實驗，Fixed-Point 欄做「定點 vs 同 seed 浮點」的成對比較（`/lab` 的 Pipeline、Monte Carlo、FCW sweep 分頁與 Models 頁的 BlockLms JSON Lab 都是這個做法）。
 5. 這一節的掃描：`grep -rn "crossCheck" src --include='*.tsx' --include='*.ts' | grep -v '\.test\.'`；裸狀態用 `grep -rn "'n/a'\|'not-implemented'" src | grep -v "status:"` 找。
 6. （depth-dither 審查，2026-10-19）Analytic 欄只能用**和 golden 一起計分過、而且沒有被否決**的判準。判準有好幾段時（例如「線性段判不了就改看大訊號斜率」），每一段都要在 golden 上分開計分（`ok`／`mismatch`／`n/a` 各幾個，連同不一致的組），頁面上寫的「不一致 0」要註明是哪一段；有 `mismatch` 的那一段撤回，只能當提示（指標標 `claim: 'research'`，`note` 寫它的計分），不能決定 Analytic 的狀態。範例：案例頁實驗 D（`src/pages/case-sspll/experiments/CodeSourceLab.tsx`）與 `analysis/sspll/golden/tools/dither_sweep.py` 的 `score_candidates`。
+
+## 10. Service worker（offline，wave 6）
+
+- 只在 production build 註冊（`src/main.tsx` 的 `import.meta.env.PROD` 區塊），dev server 與測試不受影響。策略、快取命名（`lmspll-shell-<version>`、`lmspll-assets-v1`、`lmspll-swr-v1`）、更新流程（不自動 `skipWaiting`，由 `src/app/swUpdate.tsx` 的提示讓使用者按）、停用方式（`localStorage['lmspll.sw'] = 'off'`、DevTools Unregister、站方的自我解除版）與實測數字都在 `docs/dev/infra-api.md`「Service worker」。
+- **改 `public/sw.js`／`public/sw-routes.js` 之後**：`npx vitest run src/app/swRoutes.test.ts src/app/swManifest.test.ts src/app/swWorker.test.ts --project node`（會在 vm 裡跑真的 `sw.js`）；`sw.js` 裡的 `var BUILD = null /*__SW_BUILD__*/` 是 `plugins/swManifest.ts` 的取代點，不要改字；新增「scope 內、不帶 hash 的靜態資源」時它自動走 stale-while-revalidate，新增「有 hash 的資源目錄」（現在只認 `assets/`）要同時改 `routeFor` 與測試。
+- **新增會被 SW 快取的東西要想一件事**：`assets/` 底下帶 hash 的檔案是 cache-first、永久，內容改了檔名一定要變（Vite 預設就是）；資料檔如果要常更新就不要放進帶 hash 的路徑以外的快取假設裡（走 swr 就會在下一次載入更新）。
+- 真實瀏覽器的驗證（註冊、離線、更新提示）沒有自動測試：`npx vite build --outDir <暫存>` 後以 `vite preview --base /LMS_PLL_CAL/` 開，用 puppeteer 做（`page.setOfflineMode` 只管頁面、不管 SW 自己的 fetch，離線要在伺服器端中斷連線）。
+
+## 11. 深連結與 ModeGate、逐步結論標籤（ux-links，wave 6）
+
+1. **指到 ModeGate 裡的目標**：`?f=`、`?a=` 的目標若在 Beginner 收起的段落裡，由 `GateRevealHint` 提供「展開這一段並跳過去」（局部展開，不改全站模式）。新寫的 `ModeGate` 如果裡面有會被連結指到的東西，id 要寫在 children 的 JSX 上（原生元素 `id`、`<TexBlock id="F-xx.y">`）才掃得到；藏在子元件裡的就給 `ids={['formula-F-xx.y', 'my-anchor']}`。測試：`src/components/links/gateReveal.test.tsx`（流程）與 `src/app/settings.test.tsx`（屬性、局部展開）。
+2. **不要再寫自己的「等錨點、展開祖先、捲動」**：用 `components/links/anchor.ts` 的 `revealAnchor`／`waitAndReveal`／`scrollToElement`（找不到時的處理用 `onMiss`）。`pages/formulas/jump.ts` 只是它的薄包裝。
+3. **勘誤徽章**一律 `c-erratum-link` + `data-severity`（`ErratumLink` 或 `erratumIndexEntry(id)?.severity`）；新畫嚴重度顏色（長條、色點）取 `SEVERITY_VARIANT` 對應 Badge 的字色（`dashboard/summaries.ts` 的 `SEV_COLOR` 是範例），不要自己選色；`erratumSeverity.test.ts` 會比對。
+4. **手算題要標「從哪一步起是近似」**：整題 `claim` 是最弱的那一步；步驟很多、前半是精確的矩陣代數／恆等式、後半才進入小訊號線性化或 $g\ll1$ 時，逐步加 `HandCalcStep.claim`（`'exact'`／`'approx'`），讓讀者看得出分界（範例：`HC-LAB.1`、`HC-05.9`）。
+
+## 12. 方塊圖的高度與縮放（wave 6）
+
+- 1280 px 桌機上每張圖畫出來的高度 ≤ 900 px、縮放倍率 ≥ 0.8（`diagram-audit.mjs` 的「自然寬×高」乘上「×倍率」就是畫出來的高度）。
+- 超過時依序試：TB／LR 互換、長判斷式改六角形 `{{"…"}}`、縮短節點文字（長說明移到圖說或「先看…」導讀）、用 `%%{init: {"flowchart": {"rankSpacing": …, "nodeSpacing": …}}}%%` 收間距、最後才拆成兩張（要一起改圖數的測試：該章的 `diagrams.test.tsx` 與章節的整頁測試）。
+- `%%{init}%%` 放在**第二行**，第一行仍寫 `flowchart TB`／`flowchart LR`／`sequenceDiagram`：多處測試（例如 `components/diagramText.test.ts`）用第一行判斷圖的種類與方向。
+- 改了判斷節點的形狀，正文裡「菱形／六角形」的說法要跟著改。
+
+### 12.1 子圖標題與延後載入的圖（wave 6，diagrams-early）
+
+- `rankSpacing` 收小之後，子圖（subgraph）的標題容易被第一列方塊蓋住：在該圖的 `%%{init}%%` 加 `"subGraphTitleMargin": {"top": 2, "bottom": 10}`。標題超過約 15 個中文字寬會折行，請直接縮短。
+- 從上面進框的連線會劃過置中的標題時：縮短標題，或用全形空白讓線落在空白處（案例頁圖 CS-8）。改完要截圖看，`diagram-audit.mjs` 量不到重疊。
+- 案例頁有延後載入的資料（`CaseDataGate`）：量測或截圖前要先載入（對頁面派送 `beforeprint` 事件），否則只量得到前面二十幾張圖。
+
+- （整合補記，2026-12-29）三支審查腳本（`diagram-audit`、`scroll-audit`、`screenshots`）已自行派送 `beforeprint`／`afterprint` 並等延後資料到齊，上一條的手動步驟只在自己寫量測腳本時需要。全形空白若寫在 template literal 裡要用跳脫字元 `\u3000`（直接打字元會觸發 eslint `no-irregular-whitespace`）。

@@ -22,7 +22,10 @@ const THIRD = 'classDef third fill:#6b3fa0,stroke:#44286b,color:#ffffff,stroke-w
 const PASS = 'classDef pass fill:#1d7a46,stroke:#0f4d2b,color:#ffffff,stroke-width:2px'
 const WARN = 'classDef warn fill:#b42318,stroke:#7a160f,color:#ffffff,stroke-width:2px'
 
-/** 一個 preset 的兩條路：「載入並執行」到原頁面，「即時預覽」在 Gallery 內用同一組模型函式重算並與預期文字比對（圖說用連線標籤稱呼兩條路、不寫左右：哪一條排在左邊由排版決定） */
+/**
+ * 一個 preset 的兩條路：「載入並執行」到原頁面，「即時預覽」在 Gallery 內用同一組模型函式重算（圖說用連線標籤稱呼兩條路、不寫左右：哪一條排在左邊由排版決定）。
+ * 一張圖放不進 900 px 高，重算之後的比對畫在下一張（PRESET_CHECK_FLOW），兩張都以「src/simulation/models 的同一組函式」接起來。
+ */
 export const PRESET_FLOW = `flowchart TD
   J["src/data/presets/id.json<br/>page, experiment, params, expected, tests"] --> A["ALL_PRESETS<br/>import.meta.glob 自動收集"]
   A --> C["Gallery 卡片<br/>標題, 說明, 預期結果, T-id"]
@@ -30,10 +33,14 @@ export const PRESET_FLOW = `flowchart TD
   U --> H["useUrlPreset(experiment)"]
   H --> E["ExperimentShell<br/>完整互動實驗, Monte Carlo 在 Worker"]
   C -->|"即時預覽"| P["previewPreset(preset)"]
-  P --> M["src/simulation/models 的同一組函式"]
+  P --> M["src/simulation/models<br/>的同一組函式"]
   E --> M
-  M --> N["重算的數值"]
-  N --> K{"checkExpected<br/>與預期文字逐項比對"}
+`
+
+/** 重算之後怎麼和預期文字比對（consistency.ts 的 checkExpected） */
+export const PRESET_CHECK_FLOW = `flowchart LR
+  M["src/simulation/models<br/>的同一組函式"] --> N["重算的數值"]
+  N --> K{{"checkExpected<br/>與預期文字逐項比對"}}
   K -->|"每個必備數值都相符"| OK["ok"]
   K -->|"有必備數值找不到"| BAD["mismatch, 顯示哪一個"]
 `
@@ -67,16 +74,17 @@ export const CHART_LMS_LOOP = String.raw`flowchart LR
 
 /**
  * §2.3：F-GA.1 的判定流程（format.ts 的 acceptHalfWidth／findExpectedMatch、consistency.ts 的 checkExpected）。
+ * 判定節點畫成六角形（三個菱形疊起來超過 900 px）。
  * 夠精確：W = k_tol·Δ_t；短數字：必備數值只接受相等（W = 10⁻⁹·max(1, |y_t|)），非必備不拿來當證據。
  */
 export const CHART_MATCH_DECISION = String.raw`flowchart TD
   T(["預期文字裡的一個數字 $y_t$<br/>例：寫成 2.28 時 $n_d = 2$、$e = 0$"]) --> H["捨入半寬<br/>$\Delta_t = \frac{1}{2}\cdot 10^{e - n_d}$"]
-  H --> Q1{"夠精確嗎？<br/>$\Delta_t \le 0.01\cdot |y_t|$"}
+  H --> Q1{{"夠精確嗎？<br/>$\Delta_t \le 0.01\cdot |y_t|$"}}
   Q1 -- "是：約 3 位有效數字以上" --> W1["接受半寬<br/>$W = k_{\mathrm{tol}}\cdot\Delta_t$"]
-  Q1 -- "否：短數字，例如 1.8、0.6" --> Q2{"這個量是必備數值嗎？"}
+  Q1 -- "否：短數字，例如 1.8、0.6" --> Q2{{"這個量是必備數值嗎？"}}
   Q2 -- "是" --> W2["只接受相等<br/>$W = 10^{-9}\cdot\max(1, |y_t|)$"]
   Q2 -- "否" --> SKIP["不拿這個數字當證據"]
-  Y(["重算值 $\hat y$<br/>真實模型函式當場算出"]) --> CMP{"$|\hat y - y_t| \le W$ ？"}
+  Y(["重算值 $\hat y$<br/>真實模型函式當場算出"]) --> CMP{{"$|\hat y - y_t| \le W$ ？"}}
   W1 --> CMP
   W2 --> CMP
   CMP -- "是" --> OK["相符 match"]
@@ -92,11 +100,11 @@ export const CHART_MATCH_DECISION = String.raw`flowchart TD
  */
 export const CHART_UNIFIED_LOOP = String.raw`flowchart LR
   A(["$a$<br/>真值"]) -- "＋" --> S1(("＋"))
-  S1 -- "$\delta_k = a - w_k$" --> KB["$\times\,K$<br/>恢復力的斜率<br/>例：$K = K_q C$"]
+  S1 -- "$\delta_k$<br/>$= a - w_k$" --> KB["$\times\,K$<br/>恢復力的斜率<br/>例：$K = K_q C$"]
   KB -- "$+\,K\,\delta_k$" --> S2(("＋"))
   B(["$B$<br/>與 $\delta$ 無關的固定項<br/>offset、INL 造成"]) -- "＋" --> S2
   ETA(["$\eta_k$<br/>零均值雜訊<br/>每個 block 獨立"]) -- "＋" --> S2
-  S2 -- "$G_k$<br/>$= K\,\delta_k + B + \eta_k$" --> MU["$\times\,\mu$<br/>步長"]
+  S2 -- "$G_k$<br/>$= K\,\delta_k + B$<br/>$+ \eta_k$" --> MU["$\times\,\mu$<br/>步長"]
   MU -- "$\mu\,G_k$" --> ACC["累加器 $\frac{1}{z-1}$<br/>$w_{k+1} = w_k + \mu\,G_k$"]
   ACC -- "$-$（回授 $w_k$）" --> S1
   ${FOCUS}
@@ -109,6 +117,7 @@ export const CHART_UNIFIED_LOOP = String.raw`flowchart LR
 /** 本頁全部的圖（名稱、所在段落、原始碼）：測試逐一解析，頁面測試核對出現的順序。 */
 export const GALLERY_CHARTS: { name: string; section: string; chart: string }[] = [
   { name: 'PRESET_FLOW', section: '§1', chart: PRESET_FLOW },
+  { name: 'PRESET_CHECK_FLOW', section: '§1', chart: PRESET_CHECK_FLOW },
   { name: 'CHART_LMS_LOOP', section: '§2.1', chart: CHART_LMS_LOOP },
   { name: 'CHART_MATCH_DECISION', section: '§2.3', chart: CHART_MATCH_DECISION },
   { name: 'CHART_UNIFIED_LOOP', section: '§4', chart: CHART_UNIFIED_LOOP },

@@ -259,8 +259,9 @@ describe('Roadmap 的 Mermaid 圖（真正的 mermaid parser）', () => {
     expect(sigmaW2Colored({ p, mu, sigmaEta2, rho: -0.5 })).toBeLessThan(white)
   })
 
-  it('狀態判定流程：照著圖的三個菱形走，11 個研究項目都得到 itemStatus() 的結果；四種結果都通到「不是 verified」', async () => {
+  it('狀態判定流程：照著圖的三個判定（六角形）走，11 個研究項目都得到 itemStatus() 的結果；四種結果都通到「不是 verified」', async () => {
     const g = await flow(CHART_STATUS_FLOW)
+    for (const id of ['Q0', 'Q1', 'Q2']) expect(g.vertices.find((v) => v.id === id)?.type, id).toBe('hexagon')
     const explicit = ITEMS.filter((it) => it.status !== undefined)
     expect(explicit.map((it) => it.id)).toEqual(['SSPLL'])
     expect(explicit.every((it) => it.status === 'in-analysis')).toBe(true)

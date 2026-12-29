@@ -39,23 +39,21 @@ export const NUM = {
 /* ───────────────────────── §11b.1 INL 模型 ───────────────────────── */
 
 /**
- * 硬體視角：reference 端的 DTC 同時收到 gain 的補償量 w·x 與 INL 校正的補償量 c(x)；INL d(x) 在 DTC 裡多出來；
- * PD 量 t_ref′ − t_fb；comparator 取 PD 的輸出；GMAC 現在是一個向量（每個 regressor 一個累加器）。
+ * 硬體視角（圖 11b-1：訊號怎麼進 PD）：reference 端的 DTC 同時收到 gain 的補償量 w·x 與 INL 校正的補償量 c(x)；INL d(x) 在 DTC 裡多出來；
+ * PD 量 t_ref′ − t_fb；comparator 取 PD 的輸出。校正迴路（regressor 產生器、向量 GMAC、θ 更新）在下一張 CHART_INL_LMS。
+ * IC 要是第一個宣告的節點，Mermaid 才會把「UPD → IC」（在 CHART_INL_LMS）當成回授線；放在最上面一排與 gain correction 並排。
  */
 export const CHART_INL_MODEL = String.raw`flowchart TB
+  IC["INL corrector<br/>補償量 $c(x) = \sum_i \theta_i \varphi_i(x)$"]
   REF["Reference clock"]
   GC["gain correction<br/>補償量 $w \cdot x$（Ch11）"]
-  IC["INL corrector<br/>補償量 $c(x) = \sum_i \theta_i \varphi_i(x)$"]
   DTC["reference 端的 DTC<br/>$\tau_\mathrm{DTC} = T_0 - w \cdot x - c(x) + d(x)$<br/>$d(x)$：這個 code 多出來的延遲（INL）"]
   PD(("PD"))
   E(["PD 的輸出 $e[n] = (a - w) x + d(x) - c(x) + b + v$"])
   LF["主 PLL loop filter 與 VCO"]
-  DIV["Divider<br/>feedback edge 早到 $a \cdot x$<br/>$t_\mathrm{fb} = -a \cdot x$"]
-  DSM["DSM 餘數<br/>正規化 code $x[n] \in [-1, 1]$"]
-  Q["1-bit comparator<br/>$q = \operatorname{sign}(e)$"]
-  REG["regressor 產生器<br/>$\boldsymbol\psi(x) = [\varphi_1(x), \ldots, \varphi_P(x)]$<br/>（選段／查表／多項式）"]
-  GMAC["向量 GMAC<br/>$\mathbf G = (1/N) \sum q \cdot \boldsymbol\psi$"]
-  UPD["$\boldsymbol\theta \leftarrow \boldsymbol\theta + \mu \mathbf G$<br/>每 $N$ 個 sample"]
+  DIV["Divider：feedback edge 早到 $a \cdot x$<br/>$t_\mathrm{fb} = -a \cdot x$"]
+  DSM["DSM 餘數：正規化 code $x[n] \in [-1, 1]$"]
+  Q["1-bit comparator：$q = \operatorname{sign}(e)$"]
   REF --> DTC
   GC --> DTC
   IC --> DTC
@@ -67,11 +65,27 @@ export const CHART_INL_MODEL = String.raw`flowchart TB
   LF -. "VCO 輸出" .-> DIV
   DSM -- "carry" --> DIV
   DSM -- "$x[n]$" --> GC
+${STYLE}
+  class IC focus
+  class DTC warn`
+
+/** 校正迴路（圖 11b-2）：comparator 取 PD 的輸出 e[n]，向量 GMAC 用 regressor ψ(x) 累加 q·ψ，θ ← θ + μG，INL corrector 的補償量 c(x) 回到 reference 端的 DTC。原本和 CHART_INL_MODEL 畫在同一張（1192×1222，縮到 0.74），拆成兩張。 */
+export const CHART_INL_LMS = String.raw`flowchart TB
+  DSM["DSM 餘數：正規化 code $x[n] \in [-1, 1]$"]
+  E(["PD 的輸出 $e[n]$"])
+  Q["1-bit comparator：$q = \operatorname{sign}(e)$"]
+  REG["regressor 產生器<br/>$\boldsymbol\psi(x) = [\varphi_1(x), \ldots, \varphi_P(x)]$<br/>（選段／查表／多項式）"]
+  GMAC["向量 GMAC<br/>$\mathbf G = (1/N) \sum q \cdot \boldsymbol\psi$"]
+  UPD["$\boldsymbol\theta \leftarrow \boldsymbol\theta + \mu \mathbf G$<br/>每 $N$ 個 sample"]
+  IC["INL corrector<br/>補償量 $c(x) = \sum_i \theta_i \varphi_i(x)$"]
+  DTC["補償量 $c(x)$ 從 reference 端的 DTC 往回扣<br/>（上一張圖）"]
+  E -- "給校正迴路" --> Q
   DSM -- "$x[n]$" --> REG
   Q -- "$q[n]$" --> GMAC
   REG -- "$\boldsymbol\psi[n]$" --> GMAC
   GMAC -- "$\mathbf G$" --> UPD
   UPD -- "$\boldsymbol\theta$" --> IC
+  IC -- "$c(x)$" --> DTC
 ${STYLE}
   class IC,REG,GMAC focus
   class DTC warn`
@@ -83,14 +97,14 @@ ${STYLE}
  * S_{x²} = 2 S_x ⊛ S_x 在 DC 不是 0，帶內的部分經主迴路（|T| ≈ 1）直接變成輸出 jitter。
  */
 export const CHART_FOLDING_PATH = String.raw`flowchart TB
-  U["第三級累加器 $u = s_3 / M$<br/>白色、uniform、$\sigma_u^2 = 1/12$"]
-  NTF["整形 $-(1 - z^{-1})^2$，$\times \tfrac12$<br/>$h = [-\tfrac12, 1, -\tfrac12]$"]
-  X["正規化 code $x[n]$<br/>$R_x = \tfrac1{48}[6, -4, 1]$，$S_x(0) = 0$（40 dB/dec）"]
+  U["第三級累加器 $u = s_3 / M$：白色、uniform、$\sigma_u^2 = 1/12$"]
+  NTF["整形 $-(1 - z^{-1})^2$，$\times \tfrac12$：$h = [-\tfrac12, 1, -\tfrac12]$"]
+  X["正規化 code $x[n]$：$R_x = \tfrac1{48}[6, -4, 1]$，$S_x(0) = 0$（40 dB/dec）"]
   LIN["線性項 $(a - w) \cdot x$<br/>PSD $= (a-w)^2 S_x(\nu)$：仍是整形的，帶內 $\approx 0$"]
   SQ["二次 INL $d_2 \cdot x^2$<br/>自己乘自己 = 混頻"]
   SY["$S_{x^2}(\nu) = 2\,(S_x \circledast S_x)(\nu)$<br/>$S_{x^2}(0) = 2 \sum_m R_x[m]^2 = ${d(NUM.s2Gauss, 4)}$（Gaussian）<br/>$+\ \kappa_4 (\sum h^2)^2 \Rightarrow ${d(NUM.s2Exact, 4)}$（精確）"]
-  IN["帶內功率 $P_\mathrm{in} = d_2^2 S_2(0) \cdot 2 \nu_B$<br/>$\nu_B = f_B / f_s$"]
-  T["主 PLL $T(f)$：帶內 $|T| \approx 1$<br/>輸出 jitter $\sigma_{t,\mathrm{out}}^2 \approx P_\mathrm{in}$"]
+  IN["帶內功率 $P_\mathrm{in} = d_2^2 S_2(0) \cdot 2 \nu_B$，$\nu_B = f_B / f_s$"]
+  T["主 PLL $T(f)$：帶內 $|T| \approx 1$，輸出 jitter $\sigma_{t,\mathrm{out}}^2 \approx P_\mathrm{in}$"]
   U --> NTF --> X
   X --> LIN
   X --> SQ
@@ -106,18 +120,22 @@ ${STYLE}
 /**
  * 分段選擇的 LMS 迴路（K 段）：x 決定段號 k，one-hot 讓只有第 k 個 GMAC 累加 q·x、只有 w_k 更新；
  * 補償量由同一個 mux 選出 w_k·x。每一段就是一個獨立的一階迴路，loop gain μK_qλ_k。
+ * 連線的宣告順序決定版面（左：選段與 regressor；右：DTC → PD → comparator）；這個順序沒有任何兩條線相交，改順序後要重新截圖。
  */
 export const CHART_PIECEWISE_LOOP = String.raw`flowchart TB
-  X["code $x[n]$"] --> SEG["選段<br/>$k = \lfloor (x + 1) K / 2 \rfloor$"]
-  SEG -- "one-hot $\mathbb 1_k$" --> REG["regressor $\varphi_k = \mathbb 1_k(x) \cdot x$<br/>（其餘為 0）"]
-  REG -- "$\varphi_k$" --> G["$K$ 個 GMAC<br/>只有第 $k$ 個累加 $q \cdot x$"]
-  Q["comparator<br/>$q = \operatorname{sign}(e)$"] -- "$q$" --> G
-  G -- "$G_k$（每 $N$ 個 sample）" --> ACC["$w_k \leftarrow w_k + \mu G_k$<br/>$K$ 個 gain 暫存器"]
-  ACC -- "$w_1 \ldots w_K$" --> MUX["mux：選 $w_k$"]
-  SEG -- "$k$" --> MUX
-  MUX -- "補償量 $w_k \cdot x$" --> DTC["DTC<br/>$T_0 - w_k \cdot x + d(x)$"]
-  DTC -- "$e = (a + d(x)/x - w_k) \cdot x + v$" --> E["PD 的輸出 $e[n]$"]
+  DTC["DTC：$T_0 - w_k \cdot x + d(x)$"]
+  E["PD 的輸出 $e[n]$"]
+  Q["comparator：$q = \operatorname{sign}(e)$"]
+  SEG -- "one-hot $\mathbb 1_k$" --> REG["regressor $\varphi_k = \mathbb 1_k(x) \cdot x$（其餘為 0）"]
+  X["code $x[n]$"] --> SEG["選段：$k = \lfloor (x + 1) K / 2 \rfloor$"]
   E --> Q
+  REG -- "$\varphi_k$" --> G["$K$ 個 GMAC：只有第 $k$ 個累加 $q \cdot x$"]
+  DTC -- "$e = (a + d(x)/x - w_k) \cdot x + v$" --> E
+  MUX -- "補償量 $w_k \cdot x$" --> DTC
+  SEG -- "$k$" --> MUX
+  G -- "$G_k$（每 $N$ 個 sample）" --> ACC["$w_k \leftarrow w_k + \mu G_k$：$K$ 個 gain 暫存器"]
+  Q -- "$q$" --> G
+  ACC -- "$w_1 \ldots w_K$" --> MUX["mux：選 $w_k$"]
 ${STYLE}
   class SEG,REG,MUX focus
   class ACC ok`
@@ -218,7 +236,15 @@ export const CH11B_DIAGRAMS = [
     title: 'INL 校正的硬體視角：gain 與 INL 兩種補償量都從 $T_0$ 往回扣',
     section: 'ch11b-model',
     chart: CHART_INL_MODEL,
-    caption: String.raw`先看 DTC 方塊：延遲 $T_0-w\,x-c(x)+d(x)$——$w\,x$ 是 Ch11 的 gain 補償量，$c(x)$ 是本章的 INL 補償量，$d(x)$ 是 DTC 自己多出來的 INL。再看下半：comparator 仍然只取 PD 的輸出 $e[n]$；新的是 regressor 產生器把 $x$ 變成向量 $\boldsymbol\psi$，GMAC 也變成向量（每個參數一個累加器）。`,
+    caption: String.raw`先看 DTC 方塊：延遲 $T_0-w\,x-c(x)+d(x)$——$w\,x$ 是 Ch11 的 gain 補償量，$c(x)$ 是本章的 INL 補償量（藍色），$d(x)$ 是 DTC 自己多出來的 INL。再看 PD 之後：comparator 仍然只取 PD 的輸出 $e[n]$，主迴路取同一個 $e[n]$；校正迴路在下一張圖。`,
+  },
+  {
+    id: 'inl-lms',
+    name: 'CHART_INL_LMS',
+    title: String.raw`INL 校正迴路：regressor 產生器、向量 GMAC 與 $\boldsymbol\theta$ 更新`,
+    section: 'ch11b-model',
+    chart: CHART_INL_LMS,
+    caption: String.raw`先看左邊：comparator 取 PD 的輸出 $e[n]$，只留下符號 $q$。再看右邊：新的是 regressor 產生器，它把 $x$ 變成向量 $\boldsymbol\psi$，GMAC 也變成向量（每個參數一個累加器）；$\boldsymbol\theta$ 更新後，INL corrector 的補償量 $c(x)$ 回到上一張圖的 DTC。`,
   },
   {
     id: 'folding-path',

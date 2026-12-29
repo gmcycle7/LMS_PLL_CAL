@@ -3,6 +3,9 @@ import react from '@vitejs/plugin-react'
 import { execSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath, URL } from 'node:url'
+import { swManifestPlugin } from './plugins/swPlugin'
+import { mermaidDiagramWhitelist } from './plugins/mermaidWhitelist'
+import { MERMAID_STUB_PREFIX } from './src/components/mermaidDiagrams'
 
 function gitCommit(): string {
   try {
@@ -16,6 +19,7 @@ function gitCommit(): string {
  * 非同步 chunk 的檔名：路由用 `import('../chapters/chNN/index.tsx')`、`import('../pages/<名稱>/index.tsx')` 載入，
  * 預設全部叫 `index-<hash>.js`（上百個同名檔，看不出誰是誰，大小警戒也只能寫「最大的 index」）。
  * 依入口模組改名：`chapter-ch05-<hash>.js`、`page-lab-<hash>.js`；其餘（Mermaid、Plotly、共用的 vendor chunk、worker）維持 Rollup 的預設命名。
+ * 沒有打包的 Mermaid 圖型換成的 stub（plugins/mermaidWhitelist.ts；虛擬模組 id `\0mermaid-unbundled:<模組>`）叫 `mermaid-unbundled-<模組>-<hash>.js`。
  * scripts/check-bundle-size.mjs 讀到的就是這些名字。
  */
 export function chunkFileName(chunk: { facadeModuleId: string | null }): string {
@@ -24,6 +28,7 @@ export function chunkFileName(chunk: { facadeModuleId: string | null }): string 
   if (chapter) return `assets/chapter-${chapter[1]}-[hash].js`
   const page = /\/src\/pages\/([^/]+)\/index\.tsx$/.exec(id)
   if (page) return `assets/page-${page[1]}-[hash].js`
+  if (id.startsWith(MERMAID_STUB_PREFIX)) return `assets/mermaid-unbundled-${id.slice(MERMAID_STUB_PREFIX.length).replace(/[^\w-]/g, '_')}-[hash].js`
   return 'assets/[name]-[hash].js'
 }
 
@@ -31,7 +36,9 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
 
 export default defineConfig({
   base: './',
-  plugins: [react()],
+  // mermaidDiagramWhitelist：build 時只打包白名單裡的 Mermaid 圖型（flowchart、sequence、state、pie；src/components/mermaidDiagrams.ts），
+  // 其餘換成載入時丟錯的 stub，cytoscape、gitGraph 等本站不用的圖型不進 dist（docs/dev/infra-api.md「Mermaid 圖型白名單」）
+  plugins: [react(), swManifestPlugin(), mermaidDiagramWhitelist()],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
@@ -44,7 +51,8 @@ export default defineConfig({
   worker: { format: 'es' },
   build: {
     // Vite 在任何單一 chunk（minify 後）超過這個大小（kB）時警告。目前最大的是 plotly.js-cartesian-dist-min（約 1,385 kB），
-    // 其次是主要頁面／章節 chunk（< 700 kB）；1,500 kB 剛好放得下 Plotly、超過就會在建置輸出看到警告
+    // 其次是案例頁 page-case-sspll（約 800 kB，wave 6 把三個大 JSON 改成延後載入之後）與主 chunk（約 670 kB）；
+    // 1,500 kB 剛好放得下 Plotly、超過就會在建置輸出看到警告
     // （更嚴格的位元組預算與成長比較在 scripts/check-bundle-size.mjs，CI 會跑）。
     chunkSizeWarningLimit: 1500,
     rollupOptions: {

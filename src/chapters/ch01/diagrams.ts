@@ -43,14 +43,15 @@ const stateText = (text: string): string => mermaidMathDelimiters(`"${text}"`).s
 
 /** 圖 1-1：批次（先存、一次解完）vs 線上（來一筆、修一次）。原始碼由下往上寫：最後宣告的「批次」排在最上面（見檔頭）。 */
 export const CHART_BATCH_VS_ONLINE = String.raw`flowchart LR
-  subgraph ONLINE["線上 online（LMS）：來一筆，修一次"]
+%%{init: {"flowchart": {"subGraphTitleMargin": {"top": 2, "bottom": 10}}}}%%
+  subgraph ONLINE["線上 online：來一筆修一次"]
     direction LR
     O1["第 $n$ 筆<br/>$(x_n, y_n)$"] --> O2["① 預測<br/>$\hat y_n = w_n x_n$"]
     O2 --> O3["② 比較<br/>$e_n = y_n - \hat y_n$"]
     O3 --> O4["③ 修正<br/>$w_{n+1} = w_n + \mu\, e_n\, x_n$"]
     O4 -->|"只記住 $w$，資料用完就丟"| O2
   end
-  subgraph BATCH["批次 batch：全部存起來，最後解一次"]
+  subgraph BATCH["批次 batch：全部存完才解"]
     direction LR
     B1["$N$ 筆資料<br/>$(x_i, y_i)$"] --> B2["記憶體<br/>$N$ 筆全部存起來"]
     B2 --> B3["算兩個總和<br/>$\sum x_i y_i$ 與 $\sum x_i^2$"]
@@ -64,6 +65,7 @@ ${STYLE}
  * 下標寫成 $w_{n+1}$，避免「w_n+1」被誤讀成 $w_n + 1$。
  */
 export const CHART_LMS_LOOP = String.raw`flowchart LR
+%%{init: {"flowchart": {"nodeSpacing": 30, "rankSpacing": 30}}}%%
   X["$x_n$<br/>（輸入 /<br/>DSM code）"] --> MUL["$\times w_n$<br/>（預測）"]
   MUL --> YH["$\hat y_n = w_n x_n$"]
   X --> BOX["黑盒子<br/>$a\, x_n$"]
@@ -81,7 +83,8 @@ ${STYLE}
 
 /** 圖 1-3：從資料到成本——$(x, y)$ → 誤差 → 平方 → 平均 → $J_2(w)$ → 找最小。分成兩列，免得一長串縮得太小（原始碼由下往上寫）。 */
 export const CHART_DATA_TO_COST = String.raw`flowchart LR
-  subgraph COST["再把很多筆的誤差變成一個數，然後找最小"]
+%%{init: {"flowchart": {"subGraphTitleMargin": {"top": 2, "bottom": 10}, "nodeSpacing": 30, "rankSpacing": 30}}}%%
+  subgraph COST["很多筆誤差變一個數，再找最小"]
     direction LR
     E2["每一筆的<br/>誤差 $e$"] --> SQ["Squares<br/>平方：$e^2$"]
     SQ --> AV["Mean<br/>很多筆<br/>取平均<br/>$E[e^2]$"]
@@ -120,6 +123,7 @@ ${STYLE}
 
 /** 圖 1-5：手算流程——從資料表到 $w^*$（§1.0 的三筆含雜訊資料）。 */
 export const CHART_WSTAR_CALC = String.raw`flowchart LR
+%%{init: {"flowchart": {"nodeSpacing": 30, "rankSpacing": 30}}}%%
   T["資料表（三筆）<br/>$x$：1、2、4<br/>$y$：3.2、5.7、12.5"]
   T --> C1["① 每筆算 $x_i^2$<br/>1、4、16"]
   T --> C2["② 每筆算 $x_i y_i$<br/>3.2、11.4、50"]
@@ -133,6 +137,7 @@ ${STYLE}
 
 /** 圖 1-6：Normal equation 畫成相關器——誤差乘輸入、平均、看是不是 0。先宣告誤差節點，「再調 w → 新的誤差」才會是往回畫的回授線。 */
 export const CHART_NORMAL_EQ = String.raw`flowchart LR
+%%{init: {"flowchart": {"nodeSpacing": 30, "rankSpacing": 30}}}%%
   E["誤差<br/>$e = y - w\, x$"] --> M(("$\times$"))
   X["輸入 $x$"] --> M
   M --> AV["很多筆<br/>取平均<br/>$E[\,\cdot\,]$"]
@@ -185,6 +190,7 @@ ${STYLE}
 
 /** 圖 1-9：平均而言，LMS 是把 w 拉向 w* 的一階負回授迴路。 */
 export const CHART_MEAN_UPDATE = String.raw`flowchart LR
+%%{init: {"flowchart": {"nodeSpacing": 30, "rankSpacing": 30}}}%%
   WS["目標 $w^*$"] -- "＋" --> D(("＋"))
   D --> G["$\times\, \mu\, E[x^2]$"]
   G --> DW["平均更新量<br/>$E[\Delta w] = \mu\, E[x^2]\, (w^* - w)$"]
@@ -359,6 +365,7 @@ export const CHART_LATTICE_CHAIN = String.raw`stateDiagram-v2
 
 /** 圖 2-7：連續雜訊下 Sign-Error 的線性化等效迴路——comparator 平均起來像增益 $K_q$。 */
 export const CHART_SIGN_LINEARIZED = String.raw`flowchart LR
+%%{init: {"flowchart": {"nodeSpacing": 30, "rankSpacing": 30}}}%%
   D["離中位數多遠<br/>$d_n = w_n - m$"] --> K["$\operatorname{sign}$ 的平均行為<br/>$\times\, (-K_q)$，$K_q = 2\, f(m)$"]
   K -- "＋" --> S(("＋"))
   XI["決策抖動 $\xi_n$<br/>零均值、每步能量約 1"] -- "＋" --> S
@@ -465,7 +472,7 @@ export const DIAGRAMS: Ch01Diagram[] = [
     kind: '數學模型',
     section: 'ch01-s11',
     chart: CHART_DATA_TO_COST,
-    rows: ['先算一筆資料的誤差', '再把很多筆的誤差變成一個數'],
+    rows: ['先算一筆資料的誤差', '很多筆誤差變一個數'],
     caption: '從資料到成本：上面一列算出一筆資料的誤差，下面一列的三個藍色方塊由左到右就是 Squares、Mean、Least。每換一個 $w$，就算出一個成本。',
   },
   {

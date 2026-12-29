@@ -240,7 +240,7 @@ describe('parseDiagramText：stateDiagram、sequenceDiagram、其他', () => {
   })
 })
 
-/* ---------- 真實的圖：ch05（28 張）與 ch11b（6 張） ---------- */
+/* ---------- 真實的圖：ch05（28 張）與 ch11b（7 張） ---------- */
 
 const charts = (mod: Record<string, unknown>): Array<[string, string]> =>
   Object.entries(mod).filter((e): e is [string, string] => typeof e[1] === 'string' && /^(flowchart|graph)\b/.test(e[1]))
@@ -248,9 +248,9 @@ const charts = (mod: Record<string, unknown>): Array<[string, string]> =>
 describe('parseDiagramText：真實的圖當 fixture', () => {
   const fixtures: Array<[string, string]> = [...charts(ch05).map(([k, v]): [string, string] => [`ch05.${k}`, v]), ...charts(ch11b).map(([k, v]): [string, string] => [`ch11b.${k}`, v])]
 
-  it('抓得到 ch05 的 28 張、ch11b 的 6 張 flowchart', () => {
+  it('抓得到 ch05 的 28 張、ch11b 的 7 張 flowchart', () => {
     expect(fixtures.filter(([k]) => k.startsWith('ch05.'))).toHaveLength(28)
-    expect(fixtures.filter(([k]) => k.startsWith('ch11b.'))).toHaveLength(6)
+    expect(fixtures.filter(([k]) => k.startsWith('ch11b.'))).toHaveLength(7)
   })
 
   it('每張圖：解析成功、連線的端點都存在、標籤沒有殘留的 $、反斜線或 <br>', () => {

@@ -1,0 +1,32 @@
+/* Service worker 更新提示（src/app/swUpdate.tsx）：固定在視窗底部中央，只在有 waiting worker 時才渲染 */
+.c-sw-update {
+  position: fixed;
+  left: 50%;
+  bottom: var(--space-4, 16px);
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2, 8px) var(--space-3, 12px);
+  /* left: 50% 讓 shrink-to-fit 的寬度只剩半個視窗（手機寬 375 px 時擠成 188 px、三行）；max-content 讓它照內容寬、再由 max-width 夾住 */
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 8px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  font-size: var(--fs-ui, 0.9rem);
+}
+.c-sw-update .btn {
+  min-height: 28px;
+  min-width: 28px;
+}
+@media print {
+  .c-sw-update {
+    display: none;
+  }
+}

@@ -222,7 +222,7 @@ describe('Ch00 整頁 smoke test', () => {
       expect(pllWalk, phrase).toContain(phrase)
     expect(pllWalk).not.toMatch(/經過 DTC 再|DTC 之後|divider 的 edge/)
     // 圖上的兩個圓角標籤（carry、x[n]）是接線標籤，不是新的方塊：說明文字要講清楚它們接到哪裡
-    expect(pllWalk).toContain('「carry（來自 DSM）」就是左下角 DSM 累加器的進位輸出，接到 divider')
+    expect(pllWalk).toContain('「carry（來自 DSM）」就是右上角那格 DSM 累加器的進位輸出，接到 divider')
     expect(pllWalk).toContain('同時接到 GMAC')
     // feedback edge 為什麼早到：divider 只能數整數個 VCO 週期（不是「因為 carry」就早到）
     expect(physical).toContain('divider 一次只能數整數個 VCO 週期（要不要多數一個，由 DSM 的 carry 決定），所以 feedback（divider）edge 會比理想時刻早到 $a\\,x[n]$')

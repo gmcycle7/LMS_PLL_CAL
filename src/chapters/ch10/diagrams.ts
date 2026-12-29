@@ -144,9 +144,9 @@ export const CHART_GMAC_NOISE = String.raw`flowchart TB
 /* ───────────── §10.3：更新矩陣 ───────────── */
 
 /** w_(k+1) = w_k + M·G_k 的迴路（block 速率，每條線都是 P 維向量） */
-export const CHART_UPDATE_LOOP = String.raw`flowchart LR
+export const CHART_UPDATE_LOOP = String.raw`flowchart TB
   A["$\mathbf a$<br/>真實參數"] -- "＋" --> SD(("＋"))
-  SD -- "$\boldsymbol\delta_k = \mathbf a - \mathbf w_k$" --> KR["$\times K_q\mathbf R$<br/>comparator 與相關<br/>（$= -\mathbf J$）"]
+  SD -- "$\boldsymbol\delta_k = \mathbf a - \mathbf w_k$" --> KR["$\times K_q\mathbf R$<br/>comparator 與相關（$= -\mathbf J$）"]
   KR -- "＋" --> SG(("＋"))
   ETA(["GMAC 雜訊 $\boldsymbol\eta_k$<br/>$\operatorname{Cov} \approx \mathbf R / N$"]) -- "＋" --> SG
   SG -- "$\mathbf G_k$" --> M["$\times \mathbf M$<br/>更新矩陣"]
@@ -391,11 +391,11 @@ export const CHART_GS_SWEEP = String.raw`flowchart TB
 
 /** 把本章結論排成選擇流程（整理用） */
 export const CHART_CHOOSE_M = String.raw`flowchart TB
-  Q1{"$\lambda_{\min}$ 接近 $0$ ?<br/>regressor 幾乎完全相關"}
+  Q1{{"$\lambda_{\min}$ 接近 $0$ ?<br/>regressor 幾乎完全相關"}}
   Q1 -- "是" --> N1["不可辨識<br/>任何 $\mathbf M$ 都不能製造缺失的資訊"]
-  Q1 -- "否" --> Q2{"$\mathbf J$ 的 eigenvalue<br/>實部全部為負 ?"}
-  Q2 -- "否，例如 T18" --> N2["Scalar LMS 對任何 $\mu \gt 0$ 都發散<br/>用 $-\gamma\,\mathbf J^{-1}$ 或 regularized pinv 修正極性"]
-  Q2 -- "是" --> Q3{"$\kappa = \lambda_{\max} / \lambda_{\min}$ 很大，<br/>而且等不起慢模式 ?"}
+  Q1 -- "否" --> Q2{{"$\mathbf J$ 的 eigenvalue<br/>實部全部為負 ?"}}
+  Q2 -- "否，例如 T18" --> N2["Scalar LMS 對任何 $\mu \gt 0$ 都發散<br/>用 $-\gamma\,\mathbf J^{-1}$ 或 regularized pinv<br/>修正極性"]
+  Q2 -- "是" --> Q3{{"$\kappa = \lambda_{\max} / \lambda_{\min}$ 很大，<br/>而且等不起慢模式 ?"}}
   Q3 -- "否" --> N3["Scalar LMS 就夠<br/>各參數功率不同用 Diagonal<br/>code 振幅會變用 NLMS"]
   Q3 -- "是" --> N4["Regularized preconditioner<br/>$\lambda_{\mathrm{reg}}$ 依雜訊預算與 $\hat{\mathbf J}$ 的誤差選"]
   N4 --> N5["$\lambda_{\mathrm{reg}}$ 趨近 $0$ 就是完整反矩陣<br/>最快，雜訊最大，對 $\hat{\mathbf J}$ 誤差最敏感"]${STYLE}
@@ -434,21 +434,21 @@ export const CHART_HANDCALC_FLOW = String.raw`flowchart TB
  * 「延遲後的 reference edge」沿右邊回到 PD，「feedback edge」從主迴路那一格直接回到 PD。
  */
 export const CHART_HW_MAP = String.raw`flowchart TB
-  PD["Phase detector<br/>輸出 $e[n]$（reference edge 減 feedback edge）"]
+  PD["Phase detector<br/>輸出 $e[n]$<br/>（reference edge 減 feedback edge）"]
   PD -- "$e[n]$" --> CMP["1-bit comparator（BBPD 判決）<br/>$q[n] = \operatorname{sign}(e[n])$"]
-  PD -- "$e[n]$" --> LF["Loop filter → VCO / DCO<br/>→ Divider / PMUX（回授）"]
+  PD -- "$e[n]$" --> LF["Loop filter → VCO / DCO<br/>→ Divider / PMUX<br/>（回授）"]
   LF -- "feedback edge" --> PD
-  CMP --> G1["GMAC accumulator 1<br/>GOS"]
-  CMP --> G2["GMAC accumulator 2<br/>PHOS"]
-  CMP --> G3["GMAC accumulator 3<br/>DTC gain"]
+  CMP --> G1["GMAC<br/>accumulator 1<br/>GOS"]
+  CMP --> G2["GMAC<br/>accumulator 2<br/>PHOS"]
+  CMP --> G3["GMAC<br/>accumulator 3<br/>DTC gain"]
   G1 --> MIX["$P \times P$ 混合矩陣 $\mathbf M$<br/>$P^2$ 個乘加或 LUT<br/>scalar / diagonal 只要 shift"]
   G2 --> MIX
   G3 --> MIX
   MIX --> ACC["$P$ 個係數暫存器 $\mathbf w$"]
-  ACC -- "$\mathbf w$" --> DTC["Gain correction → DTC（reference 端）<br/>延遲 $= T_0 - \sum_i w_i\,x_i[n]$"]
+  ACC -- "$\mathbf w$" --> DTC["Gain correction → DTC<br/>（reference 端）<br/>延遲 $= T_0 - \sum_i w_i\,x_i[n]$"]
   REF["Reference clock"] --> DTC
-  DTC -- "延遲後的 reference edge" --> PD
-  FW["韌體或測試機的 FSM<br/>Freeze、$\pm\Delta$、量 $\hat{\mathbf J}$"] -. "寫入 $\mathbf M$、$\gamma$、$\lambda_{\mathrm{reg}}$" .-> MIX
+  DTC -- "延遲後的<br/>reference edge" --> PD
+  FW["韌體或測試機的 FSM<br/>Freeze、$\pm\Delta$、<br/>量 $\hat{\mathbf J}$"] -. "寫入 $\mathbf M$、$\gamma$、<br/>$\lambda_{\mathrm{reg}}$" .-> MIX
   FW -. "Freeze 與 $\pm\Delta$" .-> ACC${STYLE}
   class MIX focus`
 

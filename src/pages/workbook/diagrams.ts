@@ -22,12 +22,13 @@ const PASS = 'classDef pass fill:#1d7a46,stroke:#0f4d2b,color:#ffffff,stroke-wid
 /**
  * §2：一題的練習流程。先改成自己的數字看代入，再切到「自己算算看」，答案落在容許誤差內就算對；
  * 不對（或卡住）就看詳解，對照每一步找出哪裡算錯，改正後重填。容許誤差見 handcalcMath.ts 的 checkAnswer。
+ * 判定節點畫成六角形而不是菱形：菱形裝兩行公式會很高，整張圖超過 900 px。
  */
 export const CHART_HOWTO = String.raw`flowchart TD
   PICK["① 挑一題<br/>題庫瀏覽或隨機練習"] --> SUB["② 改成你自己的數字<br/>看每一步怎麼代入"]
   SUB --> HAND["③ 切到「自己算算看」<br/>先用紙筆和計算機算"]
   HAND --> FILL["④ 填答案，按「對答案」"]
-  FILL --> CHK{"相對誤差 $\le 1\%$<br/>（或絕對誤差 $\le 10^{-9}$）？"}
+  FILL --> CHK{{"相對誤差 $\le 1\%$<br/>（或絕對誤差 $\le 10^{-9}$）？"}}
   CHK -- "是" --> OK["✓ 正確"]
   OK -- "換一題（隨機數字）" --> HAND
   CHK -- "否：顯示相對誤差" --> REV["⑤ 看詳解<br/>符號式 = 代入數字 = 結果"]
@@ -69,10 +70,10 @@ export const CHART_BANK = `flowchart LR
   FIL --> RP["隨機練習<br/>seed 可見,<br/>作答統計存在 localStorage"]
   SRC --> SH["練習卷<br/>自選章節, 難度, 題數"]
   FIL -. "切到練習卷<br/>時沿用" .-> SH
-  SH --> PR["列印 / 存成 PDF<br/>空白作答區,<br/>後面附逐步解答"]
   BR --> SV["def.solve()<br/>詳解當場算出"]
   RP --> SV
   SH --> SV
+  SH --> PR["列印 / 存成 PDF<br/>空白作答區,<br/>後面附逐步解答"]
   SIM["src/simulation<br/>的模型函式"] --> SV
   ${FOCUS}
   class SV focus`

@@ -395,7 +395,7 @@ export function S6MultiTone() {
       </p>
       <ChapterDiagram id="D-06.18">
         <p>
-          從上往下：FCW 的小數 <Tex>{'\\mathrm{frac}'}</Tex> 越小，一階 DSM 的 residue 鋸齒折返得越慢，基頻 <Tex>{'\\Omega_0=2\\pi\\,\\mathrm{frac}'}</Tex> 越低。菱形比較的是{' '}
+          從上往下：FCW 的小數 <Tex>{'\\mathrm{frac}'}</Tex> 越小，一階 DSM 的 residue 鋸齒折返得越慢，基頻 <Tex>{'\\Omega_0=2\\pi\\,\\mathrm{frac}'}</Tex> 越低。六角形比較的是{' '}
           <Tex>{'\\Delta=\\Omega_0/(\\omega_nT_s)'}</Tex>：鋸齒基頻相對於迴路自然頻率的比值。<Tex>{'\\Delta\\gg1'}</Tex>（綠色）時所有諧波都在迴路頻寬外，PD
           幾乎原封不動地看到 code；<Tex>{'\\Delta\\ll1'}</Tex>（紅色）時低次諧波掉進 Type-II <Tex>{'\\operatorname{Re}H<0'}</Tex> 的頻帶——regressor
           的能量被搬進了反相頻帶。但鋸齒有折返的跳變，高次諧波拖著一條只以 <Tex>{'1/k^2'}</Tex> 衰減的尾巴，仍在頻寬外（<Tex>{'\\operatorname{Re}H\\approx+1'}</Tex>），兩邊幾乎抵消（棕色）。
@@ -735,7 +735,7 @@ export function S6MultiTone() {
         <p>
           先看最上面：鋸齒每折返一次，等於在 PD 前加一個步階；PD 看到的是主迴路的步階響應 <Tex>{'s[k]=\\sum_{j\\le k}h[j]'}</Tex>。Type-II 的 <Tex>{'s[k]'}</Tex>{' '}
           有兩瓣，面積剛好相消：高而窄的正瓣（綠色）與矮而長的負瓣（紅色）。再往下：<Tex>{'|\\delta u|'}</Tex> 大的正瓣先碰到 comparator 的飽和區，貢獻被壓扁；負瓣的{' '}
-          <Tex>{'|\\delta u|'}</Tex> 還小，貢獻繼續隨 <Tex>{'\\delta'}</Tex> 成長。最後看菱形：誤差小於 <Tex>{'\\delta_c'}</Tex> 時正瓣仍然略勝，<Tex>{'E[G]'}</Tex> 和{' '}
+          <Tex>{'|\\delta u|'}</Tex> 還小，貢獻繼續隨 <Tex>{'\\delta'}</Tex> 成長。最後看六角形：誤差小於 <Tex>{'\\delta_c'}</Tex> 時正瓣仍然略勝，<Tex>{'E[G]'}</Tex> 和{' '}
           <Tex>{'\\delta'}</Tex> 同號，把誤差拉回 0；超過 <Tex>{'\\delta_c'}</Tex> 之後負瓣勝出，<Tex>{'E[G]'}</Tex> 和 <Tex>{'\\delta'}</Tex> 反號，把誤差往外推。
         </p>
         <p>

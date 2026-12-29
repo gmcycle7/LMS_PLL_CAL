@@ -16,6 +16,10 @@ import { PARAMS, PRED, SIM_CFG } from './data'
 import { HANDCALCS } from './handcalcs'
 import { F_VCO_HZ, OUTPUT_EXAMPLE, REG_COV_RAW, pureMode1, pvtCornerTable, regCov1diff, steadyNumbers, varianceCondition } from './sections/S15Output'
 import { defaultValues } from '@/components'
+import { loadAllCaseData } from './lazyData'
+
+// PRED（pred_vs_sim.json）是延後載入的（./lazyData）：先載進快取，之後和靜態 import 時一樣同步讀取
+beforeAll(() => loadAllCaseData(), 60_000)
 
 const close = (a: number, e: number, rel: number, abs = 0, msg = '') => {
   expect(Number.isFinite(a), msg).toBe(true)

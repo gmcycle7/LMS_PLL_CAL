@@ -182,7 +182,7 @@ describe('Lab 頁：三種學習模式都能渲染', () => {
     expect(up).toHaveBeenCalledTimes(1)
   })
 
-  it('方塊圖：六張圖各出現一次，都有圖說與「先看…」導讀，並放在對應公式／實驗之前（docs/teaching-style.md §8）', () => {
+  it('方塊圖：七張圖各出現一次，都有圖說與「先看…」導讀，並放在對應公式／實驗之前（docs/teaching-style.md §8）', () => {
     const { container } = renderPage('/lab', 'beginner')
     const precedes = (x: Element | null, y: Element | null) => !!x && !!y && !!(x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING)
     const figs = Array.from(container.querySelectorAll('figure.c-mermaid')) as HTMLElement[]
@@ -208,6 +208,7 @@ describe('Lab 頁：三種學習模式都能渲染', () => {
     const id = (x: string) => container.querySelector(`[id="${x}"]`)
     const placed: [string, string, string][] = [
       ['九級訊號流程圖', 'section[aria-labelledby="lab-s2"]', 'formula-F-LAB.1'],
+      ['校正迴路的第 5 到 8 級', 'section[aria-labelledby="lab-s2"]', 'formula-F-LAB.1'],
       ['主 PLL 負回授', '#lab-s44', 'formula-F-LAB.4'],
       ['block rate 校正迴路', '#lab-s47', 'formula-F-LAB.7'],
       ['輸出 timing error 的方塊圖', '#lab-s49', 'formula-F-LAB.10'],
@@ -220,7 +221,7 @@ describe('Lab 頁：三種學習模式都能渲染', () => {
       expect(precedes(fig(label), id(target)), `${label} 應在 ${target} 之前`).toBe(true)
     }
     // §4.4、§4.7、§4.9 的圖在各自的逐步推導之前（先看圖知道訊號怎麼流，再看數學）
-    for (const [label, section] of [placed[1], placed[2], placed[3]]) {
+    for (const [label, section] of [placed[2], placed[3], placed[4]]) {
       expect(precedes(fig(label), container.querySelector(`${section} details.lab-steps`)), label).toBe(true)
     }
   })

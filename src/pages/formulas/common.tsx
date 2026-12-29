@@ -50,11 +50,22 @@ export function erratumHref(eid: string): string {
   return `#/verification?e=${encodeURIComponent(eid)}`
 }
 
-/** 「勘誤 Exx」：本站與規格書原文不同之處，連到驗證頁（依 ID 列出勘誤）；tooltip 為修正摘要 */
+/**
+ * 「勘誤 Exx」：本站與規格書原文不同之處，連到驗證頁（依 ID 列出勘誤）；tooltip 為修正摘要。
+ * 顏色和全站同一套：`c-erratum-link` + `data-severity`（links/erratumLink.css；high＝紅、medium＝琥珀、low＝灰），
+ * 以前這一頁自己有一組依嚴重度上色的規則（low 的框線色和別處不同），已刪除；`fr-erratum` 只留給測試與版面選取。
+ */
 export function ErratumTag({ eid }: { eid: string }) {
   const rec = erratumById(eid)
   return (
-    <a className={badgeClass('erratum', `fr-erratum fr-sev-${rec?.severity ?? 'unknown'}`)} href={erratumHref(eid)} title={erratumSummary(eid)} data-erratum={eid}>
+    <a
+      className={badgeClass('erratum', 'fr-erratum c-erratum-link')}
+      href={erratumHref(eid)}
+      title={erratumSummary(eid)}
+      data-erratum={eid}
+      data-severity={rec?.severity}
+      data-missing={rec ? undefined : 'true'}
+    >
       勘誤 {eid}
     </a>
   )

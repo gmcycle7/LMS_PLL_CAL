@@ -1,7 +1,7 @@
 import { AnchorLink, Callout, ChRef, ClaimTag, CodeBlock, FormulaLink, ModeGate, Section, SourceTag, Tex, TexBlock } from '@/components'
 import judgesSrc from '../judges.ts?raw'
 import { accumulatorBitsRequired, oneHotPatternFactor, polarityReadoutPlan, spurDbc, timingToneFromSpur } from '../judges'
-import { CHART_SILICON_LOOP } from '../diagrams'
+import { CHART_SILICON_INSTRUMENT, CHART_SILICON_LOOP } from '../diagrams'
 import { Diagram, HandCalcSlot, RichText, Steps, nf, tx } from '../shared'
 
 const PATH = 'src/pages/signoff/judges.ts'
@@ -162,14 +162,20 @@ export function S8Silicon() {
 
       <Diagram
         chart={CHART_SILICON_LOOP}
-        caption={String.raw`矽上量測迴圈：每個 channel／mode／corner 跑一輪——數位側凍結、強制 $w_0\pm\Delta$、丟掉 settling block、讀 $M$ 個 block 的 $\bar G$ 做極性判決；放開 $w$ 後讀軌跡與飽和計數器；儀器側在輸出量 $\alpha f_\text{ref}$ 的 spur，反推 $A_t$ 與 freeze 後的 $w^*$ 比對。`}
-        ariaLabel="矽上量測迴圈的流程圖：選一個 channel、mode 或 corner，設 freeze 位元並強制 w 等於 w0 加減 Delta，丟掉主 PLL settling 的 block，讀出 M 個 block 的 G 平均，算出 K 估計與標準誤做極性判決；通過就放開 w 讀軌跡與飽和計數器，用頻譜儀量輸出在 alpha f_ref 的 spur，反推 A_t 與 w 星比對後記錄；否或無法判定就加大 M、Delta 或進 keep-out；最後換下一個 channel"
+        caption={String.raw`矽上量測迴圈的數位側：每個 channel／mode／corner 跑一輪——凍結、強制 $w_0\pm\Delta$、丟掉 settling block、讀 $M$ 個 block 的 $\bar G$ 做極性判決；通過才進儀器側（下一張圖）。`}
+        ariaLabel="矽上量測迴圈的數位側流程圖：選一個 channel、mode 或 corner，設 freeze 位元並強制 w 等於 w0 加減 Delta，丟掉主 PLL settling 的 block，讀出 M 個 block 的 G 平均，算出 K 估計與標準誤做極性判決；通過就接儀器側量測，否或無法判定就加大 M、Delta 或進 keep-out，再換下一個 channel"
       >
         <p>
-          先看上半段的藍色方塊「讀出 <Tex>{'M'}</Tex> 個 block 的 <Tex>{'\\bar G'}</Tex>」：它就是 §2 的 freeze <Tex>{'\\pm\\Delta'}</Tex> 流程搬到晶片上，<Tex>{'M'}</Tex> 由 <FormulaLink id="F-SO.3" /> 決定、<Tex>{'\\Delta\\le0.3\\sigma_v'}</Tex> 由 <FormulaLink id="F-SO.2" /> 的截斷比決定；前面的「丟掉 settling block」是因為改 <Tex>{'w'}</Tex> 之後主 PLL 經 <Tex>{'T'}</Tex> 有暫態，那幾個 block 的 <Tex>{'\\bar G'}</Tex> 不屬於任何一個工作點。
+          先看藍色方塊「讀出 <Tex>{'M'}</Tex> 個 block 的 <Tex>{'\\bar G'}</Tex>」：它就是 §2 的 freeze <Tex>{'\\pm\\Delta'}</Tex> 流程搬到晶片上，<Tex>{'M'}</Tex> 由 <FormulaLink id="F-SO.3" /> 決定、<Tex>{'\\Delta\\le0.3\\sigma_v'}</Tex> 由 <FormulaLink id="F-SO.2" /> 的截斷比決定；前面的「丟掉 settling block」是因為改 <Tex>{'w'}</Tex> 之後主 PLL 經 <Tex>{'T'}</Tex> 有暫態，那幾個 block 的 <Tex>{'\\bar G'}</Tex> 不屬於任何一個工作點。
         </p>
+      </Diagram>
+      <Diagram
+        chart={CHART_SILICON_INSTRUMENT}
+        caption={String.raw`矽上量測的儀器側：放開 $w$ 後讀軌跡與飽和計數器；在輸出量 $\alpha f_\text{ref}$ 的 spur，反推 $A_t$ 與 freeze 後的 $w^*$ 比對，記錄後換下一個 channel。`}
+        ariaLabel="矽上量測的儀器側流程圖：極性通過的 channel 放開 w 讀軌跡與飽和計數器，用頻譜儀量輸出在 alpha f_ref 的 spur，反推 A_t 與 w 星比對後記錄，換下一個 channel"
+      >
         <p>
-          下半段棕色的「頻譜儀」是整個迴圈裡唯一的儀器量測，而且量到的是經 <Tex>{'|T|'}</Tex> 的輸出：藍色的「反推」用 <FormulaLink id="F-SO.13" /> 把 spur dBc 換回 DTC／PMUX 端的 <Tex>{'A_t'}</Tex>，再和 freeze 後讀到的 <Tex>{'w^*'}</Tex> 比對——這就是 bias 那一列。紅色出口不是失敗，是「這個 channel 要進 keep-out、或這個 mode 要反相 <Tex>{'q'}</Tex>」，仍然要記進 Matrix。
+          先看棕色的「頻譜儀」：它是整個迴圈裡唯一的儀器量測，而且量到的是經 <Tex>{'|T|'}</Tex> 的輸出：藍色的「反推」用 <FormulaLink id="F-SO.13" /> 把 spur dBc 換回 DTC／PMUX 端的 <Tex>{'A_t'}</Tex>，再和 freeze 後讀到的 <Tex>{'w^*'}</Tex> 比對——這就是 bias 那一列。上一張圖的紅色出口不是失敗，是「這個 channel 要進 keep-out、或這個 mode 要反相 <Tex>{'q'}</Tex>」，仍然要記進 Matrix。
         </p>
       </Diagram>
 

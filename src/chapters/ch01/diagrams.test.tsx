@@ -47,7 +47,8 @@ beforeAll(installMermaidSvgShim)
 const CHART_EXPORTS = Object.entries(D).filter(([k]) => k.startsWith('CHART_')) as [string, string][]
 
 /** 原始碼裡所有會顯示在圖上的文字：雙引號內的標籤（節點、連線、subgraph 標題、state 說明）＋ stateDiagram 連線冒號後的說明。 */
-function sourceLabels(chart: string): string[] {
+function sourceLabels(chartWithInit: string): string[] {
+  const chart = chartWithInit.replace(/^%%\{init:.*\}%%\n/m, '') // 第二行的 %%{init}%% 是版面設定（間距），不是標籤
   const quoted = Array.from(chart.matchAll(/"([^"]*)"/g), (m) => m[1])
   const transitions = Array.from(chart.matchAll(/-->\s*\w+:\s*(.+)$/gm), (m) => m[1].trim())
   return [...quoted, ...transitions]

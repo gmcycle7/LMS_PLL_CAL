@@ -8,8 +8,12 @@ import { StrictMode } from 'react'
 import { wrapPage } from '@/test/renderPage'
 import { cleanup, render, waitFor } from '@testing-library/react'
 import { ClosedLoopLms, LMS_EXPERIMENT_ID } from './experiments/ClosedLoopLms'
+import { loadCaseData } from './lazyData'
 
 vi.mock('plotly.js-cartesian-dist-min', async () => (await import('@/test/mocks/plotly')).plotlyModule())
+
+// 實驗 C 讀 pred_vs_sim.json 的 golden 軌跡（延後載入，頁面上由 §14 的 CaseDataGate 等它到齊）：單獨渲染實驗時先載入
+beforeAll(() => loadCaseData('pred'), 60_000)
 
 afterEach(() => {
   cleanup()

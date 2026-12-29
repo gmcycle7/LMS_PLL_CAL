@@ -12,8 +12,9 @@
  *   Mermaid 11 把標籤當 Markdown：單獨的 ASCII「+」「-」會被當成清單，畫面上變成「Unsupported markdown: list」。
  * - 每張圖的訊號名稱、正負號、箭頭方向與取樣率（sample $n$／block $k$）都和頁面上的公式一致（$\delta = a - w$；$\bar G$ 是 block 平均）；
  *   diagrams.test.ts 以真正的 mermaid 解析並畫出每一張，逐條核對。
- * - 版面（teaching-style §8「版面寬度」）：桌機正文欄約 900 px，圖的自然寬度要在約 1260 px 以內，所以全部用 flowchart TB（橫向 LR 的長鏈會寬到 1500–2000 px）；
- *   節點與連線都留在節點層級（不用 subgraph 折行），順序、標籤與極性不變。
+ * - 版面（teaching-style §8「版面寬度」）：桌機正文欄約 900 px，圖的自然寬度要在約 1100 px 以內、高度 900 px 以內，所以全部用 flowchart TB（橫向 LR 的長鏈會寬到 1500–2000 px）；
+ *   一張放不下的長流程（六道關卡、矽上量測迴圈）拆成兩張，兩張用圓角的接頭節點接起來；節點與連線都留在節點層級（不用 subgraph 折行），順序、標籤與極性不變。
+ *   很高的菱形改畫成六角形。
  * - 顏色（深淺主題都看得清楚）：藍 = 這一段的主角；綠 = 通過／可 sign-off；紅 = 失敗／不可 sign-off；棕 = 對照用、容易被忽略的另一條路。
  */
 
@@ -29,38 +30,48 @@ const WARN = 'classDef warn fill:#b42318,stroke:#7a160f,color:#ffffff,stroke-wid
 export const CIRC: readonly string[] = [1, 2, 3, 4, 5, 6].map((n) => String.raw`$\text{\textcircled{${n}}}$`)
 
 /**
- * §0：sign-off 的六道關卡（順序與頁面「六個條件」表一致：Identifiability → Polarity → Stability → Variance → Bias → System-level）。
- * 前面的量先算出來，後面的判準才有東西可用：有了 $K$（極性）才能算 $g$；迴路收斂了才有穩態的 $\sigma_w$ 與固定點 $w^*$；最後才換算到輸出。
- * 第六個菱形寫「輸出 jitter 與 spur（$\delta t$ 經 $T$）」（技術審查 R14）：$\sigma_{\delta t}$ 是還沒經過 PLL 的 DTC 補償誤差 RMS（符號表、Ch13、首頁卡片 6），
+ * §0：sign-off 的六道關卡（順序與頁面「六個條件」表一致：Identifiability → Polarity → Stability → Variance → Bias → System-level），
+ * 拆成前三關、後三關兩張。前面的量先算出來，後面的判準才有東西可用：有了 $K$（極性）才能算 $g$；迴路收斂了才有穩態的 $\sigma_w$ 與固定點 $w^*$；最後才換算到輸出。
+ * 前一張的 Q4、後一張的 Q3 是接頭節點（不是判準）。
+ * 第六關寫「輸出 jitter 與 spur（$\delta t$ 經 $T$）」（技術審查 R14）：$\sigma_{\delta t}$ 是還沒經過 PLL 的 DTC 補償誤差 RMS（符號表、Ch13、首頁卡片 6），
  * 不是輸出量，不可寫成「輸出 $\sigma_{\delta t}$」——輸出 jitter 也不是 $|T|\cdot\sigma_{\delta t}$（要把 $\delta t$ 的 PSD 乘 $|T(f)|^2$ 積分，§8）。
  */
 export const CHART_SIGNOFF_FLOW = String.raw`flowchart TB
   START(["量測前提：$0/1 \to \pm 1$ 映射、<br/>code delay $D$ 對齊、<br/>GMAC sum／average 與 $\mu$ 的 scaling 一致<br/>（Matrix 第 1 個 case）"])
-  Q1{"${CIRC[0]} Identifiability<br/>$\lambda_{\min}(\mathbf R) \gt 0$、<br/>$\sigma_{\min}(\hat{\mathbf J}) \gt z\cdot\lVert\mathrm{se}\rVert_F$"}
-  Q2{"${CIRC[1]} Polarity<br/>$\hat K - z\cdot\mathrm{se} \gt 0$、<br/>$\mathrm{diag}(\hat{\mathbf J}) \lt 0$"}
-  Q3{"${CIRC[2]} Stability<br/>$g \lt g_{\mathrm{crit}}(d)$、<br/>$\rho(\mathbf I + \mathbf M\mathbf J) \lt 1$"}
-  Q4{"${CIRC[3]} Variance<br/>$\sigma_w \le \sigma_{w,\max}$"}
-  Q5{"${CIRC[4]} Bias<br/>$\lvert w^* - a\rvert \le \varepsilon_{\mathrm{bias}}$"}
-  Q6{"${CIRC[5]} System-level<br/>輸出 jitter 與 spur<br/>（$\delta t$ 經 $T$）在預算內"}
-  OK(["六項都過，並寫明「穩定」的種類與證據範圍<br/>才可 sign-off"])
-  BAD["不可 sign-off<br/>在 Matrix 記下失敗項目與理由，修正後重做"]
+  Q1{{"${CIRC[0]} Identifiability<br/>$\lambda_{\min}(\mathbf R) \gt 0$、<br/>$\sigma_{\min}(\hat{\mathbf J}) \gt z\cdot\lVert\mathrm{se}\rVert_F$"}}
+  Q2{{"${CIRC[1]} Polarity<br/>$\hat K - z\cdot\mathrm{se} \gt 0$、<br/>$\mathrm{diag}(\hat{\mathbf J}) \lt 0$"}}
+  Q3{{"${CIRC[2]} Stability<br/>$g \lt g_{\mathrm{crit}}(d)$、<br/>$\rho(\mathbf I + \mathbf M\mathbf J) \lt 1$"}}
+  Q4(["前三關通過<br/>接下一張圖的第 4 關"])
+  BAD["不可 sign-off<br/>在 Matrix 記下失敗項目<br/>與理由，修正後重做"]
   START --> Q1
   Q1 -- "是" --> Q2
   Q2 -- "是" --> Q3
   Q3 -- "是" --> Q4
-  Q4 -- "是" --> Q5
-  Q5 -- "是" --> Q6
-  Q6 -- "是" --> OK
   Q1 -- "否" --> BAD
   Q2 -- "否" --> BAD
   Q3 -- "否" --> BAD
+  ${FOCUS}
+  ${WARN}
+  class Q2 focus
+  class BAD warn`
+
+/** §0 的後三關（④–⑥）；Q3 是接自上一張圖的接頭節點。 */
+export const CHART_SIGNOFF_FLOW_2 = String.raw`flowchart TB
+  Q3(["前三關已通過<br/>（上一張圖）"])
+  Q4{{"${CIRC[3]} Variance<br/>$\sigma_w \le \sigma_{w,\max}$"}}
+  Q5{{"${CIRC[4]} Bias<br/>$\lvert w^* - a\rvert \le \varepsilon_{\mathrm{bias}}$"}}
+  Q6{{"${CIRC[5]} System-level<br/>輸出 jitter 與 spur<br/>（$\delta t$ 經 $T$）在預算內"}}
+  OK(["六項都過，並寫明<br/>「穩定」的種類與證據範圍<br/>才可 sign-off"])
+  BAD["不可 sign-off<br/>在 Matrix 記下失敗項目<br/>與理由，修正後重做"]
+  Q3 -- "是" --> Q4
+  Q4 -- "是" --> Q5
+  Q5 -- "是" --> Q6
+  Q6 -- "是" --> OK
   Q4 -- "否" --> BAD
   Q5 -- "否" --> BAD
   Q6 -- "否" --> BAD
-  ${FOCUS}
   ${PASS}
   ${WARN}
-  class Q2 focus
   class OK ok
   class BAD warn`
 
@@ -77,7 +88,7 @@ export const CHART_FREEZE_MEASURE = String.raw`flowchart TB
   DIV["$\div 2\Delta$<br/>$\hat S = (\bar G_+ - \bar G_-)/(2\Delta)$"]
   NEG["$\times (-1)$<br/>$\hat K = -\hat S$"]
   SE(["標準誤<br/>$\mathrm{se}(\hat S) = \sigma_\eta/(\Delta\sqrt{2M})$<br/>$\sigma_\eta \approx 1/\sqrt{N}$"])
-  V{"三分法判決<br/>（單邊倍數 $z$）"}
+  V{{"三分法判決<br/>（單邊倍數 $z$）"}}
   PASS(["$\hat K - z\cdot\mathrm{se} \gt 0$<br/>pass：極性正確"])
   REV(["$\hat K + z\cdot\mathrm{se} \lt 0$<br/>reversed：極性錯誤"])
   INC(["其他<br/>inconclusive：加大 $M$、$\Delta$，或換 FCW"])
@@ -191,13 +202,13 @@ export const CHART_MIMO_LOOP = String.raw`flowchart TB
  * 輸出路徑用 $T = \frac{L}{1+L}$（不是 $H_{\mathrm{PD}}$）；$\varphi_{\mathrm{out}} = -2\pi f_{\mathrm{out}}\,T\,\delta t$（負號來自殘差 $= -\delta t$，不是 $T$ 的號誌）；tone 時 $\beta = 2\pi f_{\mathrm{out}} A_t\,\lvert T(f_m)\rvert$，spur $\approx 20\log_{10}(\beta/2)$。
  */
 export const CHART_OUTPUT_PATH = String.raw`flowchart TB
-  W(["$\delta w_k$：係數偏差<br/>（block 速率，索引 $k$）"])
-  ZOH["ZOH 展開到 sample 速率<br/>$\delta w[n] = \delta w_{\lfloor (n - n_c)/N\rfloor}$<br/>$n_c$ = commit latency"]
+  W(["$\delta w_k$：係數偏差（block 速率，索引 $k$）"])
+  ZOH["ZOH 展開到 sample 速率<br/>$\delta w[n] = \delta w_{\lfloor (n - n_c)/N\rfloor}$，$n_c$ = commit latency"]
   X(["code $x[n]$"])
   MUL(("$\times$"))
-  T["輸出 transfer<br/>$T = \frac{L}{1+L}$（不是 $H_{\mathrm{PD}}$）<br/>DTC 殘差 $\phi_{\mathrm{dtc}}$ 在 PD 的<br/>reference 輸入注入：$\theta_{\mathrm{out}} = +T\cdot\phi_{\mathrm{dtc}}$"]
-  PH["$\times (-2\pi f_{\mathrm{out}})$<br/>$\varphi_{\mathrm{out}} = -2\pi f_{\mathrm{out}}\cdot T\cdot\delta t$<br/>（負號：多補償 $\delta t$ 時，殘差為 $-\delta t$）"]
-  BETA["單一 tone $\delta t = A_t\cdot\cos(2\pi f_m t)$：<br/>$\beta = 2\pi f_{\mathrm{out}}\cdot A_t\cdot\lvert T(f_m)\rvert$"]
+  T["輸出 transfer $T = \frac{L}{1+L}$（不是 $H_{\mathrm{PD}}$）<br/>DTC 殘差 $\phi_{\mathrm{dtc}}$ 在 PD 的 reference 輸入注入<br/>$\theta_{\mathrm{out}} = +T\cdot\phi_{\mathrm{dtc}}$"]
+  PH["$\times (-2\pi f_{\mathrm{out}})$：$\varphi_{\mathrm{out}} = -2\pi f_{\mathrm{out}}\cdot T\cdot\delta t$<br/>（負號：多補償 $\delta t$ 時，殘差為 $-\delta t$）"]
+  BETA["單一 tone $\delta t = A_t\cdot\cos(2\pi f_m t)$<br/>$\beta = 2\pi f_{\mathrm{out}}\cdot A_t\cdot\lvert T(f_m)\rvert$"]
   SPUR["spur $\approx 20\log_{10}(J_1(\beta)/J_0(\beta))$<br/>$\approx 20\log_{10}(\beta/2)$"]
   JIT["隨機分量 $\to$ 輸出 PN／jitter<br/>（$\delta t$ 的 PSD 經 $\lvert T\rvert^2$ 與 $(2\pi f_{\mathrm{out}})^2$）"]
   W --> ZOH
@@ -214,23 +225,20 @@ export const CHART_OUTPUT_PATH = String.raw`flowchart TB
   class SPUR,JIT alt`
 
 /**
- * §8.5：矽上量測迴圈（每個 channel／mode／corner 跑一輪）。數位側：freeze 位元、強制 $w = w_0 \pm \Delta$、讀出 $M$ 個 block 的 $\bar G$、
- * 算 $\hat K$ 與 $\mathrm{se}$ 做極性判決（F-SO.1、F-SO.3）；放開 $w$ 後讀 $w$ 軌跡與飽和計數器。儀器側：頻譜儀在輸出量 $\alpha f_{\mathrm{ref}}$ 的 spur——
- * 它是經 $\lvert T\rvert$ 的輸出量（F-12.16），用 F-SO.13 反推 DTC／PMUX 端的 $A_t$，再和 freeze 後讀到的 $w^*$ 比對（bias）。
+ * §8.5：矽上量測迴圈（每個 channel／mode／corner 跑一輪），拆成數位側、儀器側兩張。
+ * 數位側：freeze 位元、強制 $w = w_0 \pm \Delta$、讀出 $M$ 個 block 的 $\bar G$、算 $\hat K$ 與 $\mathrm{se}$ 做極性判決（F-SO.1、F-SO.3）。
+ * 節點 REL 是接到下一張圖的接頭。
  */
 export const CHART_SILICON_LOOP = String.raw`flowchart TB
-  SEL(["選一個 channel／mode／corner<br/>FCW、PMUX pattern、PVT"])
+  SEL(["選一個<br/>channel／mode／corner<br/>FCW、PMUX pattern、PVT"])
   FRZ["freeze 位元設為 $1$，強制 $w = w_0 \pm \Delta$<br/>$\Delta \le 0.3\,\sigma_v$（F-SO.2）"]
-  DISC["丟掉主 PLL settling 的 block<br/>（$w$ 改變後經 $T$ 的暫態）"]
-  RD["讀出 $M$ 個 block 的 $\bar G$<br/>$M \ge z^2/(2N\Delta^2K^2)$（F-SO.3）"]
-  EST["$\hat K = -(\bar G_+ - \bar G_-)/(2\Delta)$<br/>$\mathrm{se} = \sigma_\eta/(\Delta\sqrt{2M})$"]
-  V{"$\hat K - z\cdot\mathrm{se} \gt 0$？<br/>（預期符號由模型的 $C$ 給）"}
-  REL["freeze 位元設為 $0$，放開 $w$<br/>讀 $w$ 軌跡與飽和計數器"]
-  SA["頻譜儀：輸出在 $\alpha f_{\mathrm{ref}}$ 的 spur（dBc）<br/>這是經 $\lvert T\rvert$ 的輸出量，不是 PD 端"]
-  INV["反推 $A_t = 2\cdot10^{\mathrm{spur}/20}/(2\pi f_{\mathrm{out}}\lvert T\rvert)$（F-SO.13）<br/>與 freeze 後讀到的 $w^*$ 比對（bias）"]
-  OK(["這個 channel 通過<br/>記錄 $\hat K$、$w^*$、spur、$M$"])
+  DISC["丟掉主 PLL settling 的 block（$w$ 改變後經 $T$ 的暫態）"]
+  RD["讀出 $M$ 個 block 的 $\bar G$，$M \ge z^2/(2N\Delta^2K^2)$（F-SO.3）"]
+  EST["$\hat K = -(\bar G_+ - \bar G_-)/(2\Delta)$，$\mathrm{se} = \sigma_\eta/(\Delta\sqrt{2M})$"]
+  V{{"$\hat K - z\cdot\mathrm{se} \gt 0$？<br/>（預期符號由模型的 $C$ 給）"}}
+  REL(["極性通過<br/>接下一張圖的儀器側量測"])
   KO["否或無法判定：加大 $M$、$\Delta$<br/>或進 keep-out／反相 $q$／修 regressor"]
-  NEXT(["下一個 channel／mode／corner"])
+  NEXT(["下一個<br/>channel／mode／corner"])
   SEL --> FRZ
   FRZ --> DISC
   DISC --> RD
@@ -238,19 +246,35 @@ export const CHART_SILICON_LOOP = String.raw`flowchart TB
   EST --> V
   V -- "是" --> REL
   V -- "否" --> KO
+  KO --> NEXT
+  NEXT -.-> SEL
+  ${FOCUS}
+  ${WARN}
+  class RD focus
+  class KO warn`
+
+/**
+ * §8.5 的儀器側：放開 $w$ 後讀 $w$ 軌跡與飽和計數器；頻譜儀在輸出量 $\alpha f_{\mathrm{ref}}$ 的 spur——
+ * 它是經 $\lvert T\rvert$ 的輸出量（F-12.16），用 F-SO.13 反推 DTC／PMUX 端的 $A_t$，再和 freeze 後讀到的 $w^*$ 比對（bias）。
+ * 節點 V 是上一張圖判定通過的 channel。
+ */
+export const CHART_SILICON_INSTRUMENT = String.raw`flowchart TB
+  V(["上一張圖判定<br/>極性通過的 channel"])
+  REL["freeze 位元設為 $0$，放開 $w$<br/>讀 $w$ 軌跡與飽和計數器"]
+  SA["頻譜儀：輸出在 $\alpha f_{\mathrm{ref}}$ 的 spur（dBc）<br/>這是經 $\lvert T\rvert$ 的輸出量，不是 PD 端"]
+  INV["反推 $A_t = 2\cdot10^{\mathrm{spur}/20}/(2\pi f_{\mathrm{out}}\lvert T\rvert)$（F-SO.13）<br/>與 freeze 後讀到的 $w^*$ 比對（bias）"]
+  OK(["這個 channel 通過<br/>記錄 $\hat K$、$w^*$、spur、$M$"])
+  NEXT(["下一個<br/>channel／mode／corner"])
+  V --> REL
   REL --> SA
   SA --> INV
   INV --> OK
   OK --> NEXT
-  KO --> NEXT
-  NEXT -.-> SEL
   ${FOCUS}
   ${PASS}
-  ${WARN}
   ${ALT}
-  class RD,INV focus
+  class INV focus
   class OK ok
-  class KO warn
   class SA alt`
 
 /**
@@ -316,6 +340,7 @@ export const CHART_PVT_EFFECTS = String.raw`flowchart TB
 
 export const SIGNOFF_CHARTS: { name: string; section: string; chart: string }[] = [
   { name: 'CHART_SIGNOFF_FLOW', section: '§0', chart: CHART_SIGNOFF_FLOW },
+  { name: 'CHART_SIGNOFF_FLOW_2', section: '§0', chart: CHART_SIGNOFF_FLOW_2 },
   { name: 'CHART_FREEZE_MEASURE', section: '§2', chart: CHART_FREEZE_MEASURE },
   { name: 'CHART_EVIDENCE', section: '§3.5', chart: CHART_EVIDENCE },
   { name: 'CHART_CORNER_JUDGE', section: '§4', chart: CHART_CORNER_JUDGE },
@@ -323,5 +348,6 @@ export const SIGNOFF_CHARTS: { name: string; section: string; chart: string }[] 
   { name: 'CHART_MIMO_LOOP', section: '§7', chart: CHART_MIMO_LOOP },
   { name: 'CHART_OUTPUT_PATH', section: '§8', chart: CHART_OUTPUT_PATH },
   { name: 'CHART_SILICON_LOOP', section: '§8.5', chart: CHART_SILICON_LOOP },
+  { name: 'CHART_SILICON_INSTRUMENT', section: '§8.5', chart: CHART_SILICON_INSTRUMENT },
   { name: 'CHART_NEGATIVE_CHECKS', section: '§9', chart: CHART_NEGATIVE_CHECKS },
 ]

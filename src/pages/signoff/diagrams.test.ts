@@ -76,9 +76,10 @@ describe('Sign-off 頁的方塊圖（真正的 mermaid）', () => {
     mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'default', suppressErrorRendering: true })
   })
 
-  it('清單：九張圖，diagrams.ts 匯出的每張圖都在清單裡，沒有重複', () => {
+  it('清單：十一張圖，diagrams.ts 匯出的每張圖都在清單裡，沒有重複', () => {
     expect(SIGNOFF_CHARTS.map((c) => c.name)).toEqual([
       'CHART_SIGNOFF_FLOW',
+      'CHART_SIGNOFF_FLOW_2',
       'CHART_FREEZE_MEASURE',
       'CHART_EVIDENCE',
       'CHART_CORNER_JUDGE',
@@ -86,6 +87,7 @@ describe('Sign-off 頁的方塊圖（真正的 mermaid）', () => {
       'CHART_MIMO_LOOP',
       'CHART_OUTPUT_PATH',
       'CHART_SILICON_LOOP',
+      'CHART_SILICON_INSTRUMENT',
       'CHART_NEGATIVE_CHECKS',
     ])
     const exported = Object.entries(D).filter(([, v]) => typeof v === 'string' && /^(flowchart|stateDiagram|sequenceDiagram)/.test(v as string))
@@ -94,7 +96,7 @@ describe('Sign-off 頁的方塊圖（真正的 mermaid）', () => {
     expect(new Set(SIGNOFF_CHARTS.map((c) => c.chart)).size).toBe(SIGNOFF_CHARTS.length)
   })
 
-  it('版面：九張都是直向（flowchart TB）。橫向（LR）的長鏈在桌機的正文欄（約 900 px）會寬出欄寬好幾倍、要橫向捲動（teaching-style §8「版面寬度」；diagram-audit 量過：TB 之後最寬 800 px）', () => {
+  it('版面：十一張都是直向（flowchart TB）。橫向（LR）的長鏈在桌機的正文欄（約 900 px）會寬出欄寬好幾倍、要橫向捲動（teaching-style §8「版面寬度」；diagram-audit 量過：TB 之後最寬 800 px）', () => {
     for (const c of SIGNOFF_CHARTS) expect(c.chart, c.name).toMatch(/^flowchart TB\n/)
   })
 
@@ -109,10 +111,10 @@ describe('Sign-off 頁的方塊圖（真正的 mermaid）', () => {
       expect(unicodeMathIn(r.plainText), `${c.name} 畫面上 KaTeX 以外的 Unicode 數學`).toEqual([])
       expect(unicodeMathInSource(c.chart), `${c.name} 原始碼 $...$ 以外的 Unicode 數學`).toEqual([])
       expect(r.mathCount, `${c.name} KaTeX 公式數`).toBe(mathLabelCount(c.chart))
-      expect(r.mathCount, c.name).toBeGreaterThanOrEqual(5)
+      expect(r.mathCount, c.name).toBeGreaterThanOrEqual(3)
       expect(renderProblems(c.chart, r), c.name).toEqual([])
       expect(nodeCount, `${c.name} 節點數`).toBeLessThanOrEqual(14)
-      expect(nodeCount, `${c.name} 節點數`).toBeGreaterThanOrEqual(7)
+      expect(nodeCount, `${c.name} 節點數`).toBeGreaterThanOrEqual(6)
       const g = await flow(c.chart)
       expect(g.vertices.length, `${c.name} 節點數（parser）`).toBe(nodeCount)
       for (const v of g.vertices) expect(labelHazard(v.text ?? ''), `${c.name} 節點 ${v.id}`).toBeNull()
@@ -135,33 +137,40 @@ describe('Sign-off 頁的方塊圖（真正的 mermaid）', () => {
     }
   }, 120_000)
 
-  it('六道關卡：順序與頁面「六個條件」表（PILLARS）一致；每一格「是」往下走、「否」都到不可 sign-off；只有第六格通過才到 OK', async () => {
+  it('六道關卡（兩張）：順序與頁面「六個條件」表（PILLARS）一致；每一格「是」往下走、「否」都到不可 sign-off；只有第六格通過才到 OK', async () => {
     expect(PILLARS.map((p) => p.name)).toEqual(['Identifiability', 'Polarity', 'Stability', 'Variance', 'Bias', 'System-level'])
-    const g = await flow(D.CHART_SIGNOFF_FLOW)
-    const q = ['Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'Q6']
-    q.forEach((id, i) => {
-      expect(g.vertices.find((v) => v.id === id)?.type, id).toBe('diamond')
+    const a = await flow(D.CHART_SIGNOFF_FLOW)
+    const b = await flow(D.CHART_SIGNOFF_FLOW_2)
+    const gates: [Graph, string][] = [[a, 'Q1'], [a, 'Q2'], [a, 'Q3'], [b, 'Q4'], [b, 'Q5'], [b, 'Q6']]
+    gates.forEach(([g, id], i) => {
+      expect(g.vertices.find((v) => v.id === id)?.type, id).toBe('hexagon')
       expect(node(g, id), id).toContain(`${CIRC[i]} ${PILLARS[i].name}`)
-      const next = i < 5 ? q[i + 1] : 'OK'
+      const next = i < 5 ? `Q${i + 2}` : 'OK'
       expect(edgeText(g, id, next), `${id} → ${next}`).toBe('是')
       expect(edgeText(g, id, 'BAD'), `${id} → BAD`).toBe('否')
     })
+    // 兩張圖的接頭：前一張的 Q4、後一張的 Q3 只是接點（沒有判準、不通到 BAD）
+    expect(node(a, 'Q4')).toContain('接下一張圖')
+    expect(node(b, 'Q3')).toContain('前三關已通過')
+    expect(edgeText(b, 'Q3', 'Q4')).toBe('是')
+    expect(a.edges.some((e) => e.start === 'Q4')).toBe(false)
+    expect(b.edges.some((e) => e.end === 'Q3' || (e.start === 'Q3' && e.end === 'BAD'))).toBe(false)
     // OK 只能從第六格來；起點只接到第一格
-    expect(g.edges.filter((e) => e.end === 'OK').map((e) => e.start)).toEqual(['Q6'])
-    expect(g.edges.filter((e) => e.start === 'START').map((e) => e.end)).toEqual(['Q1'])
+    expect(b.edges.filter((e) => e.end === 'OK').map((e) => e.start)).toEqual(['Q6'])
+    expect(a.edges.filter((e) => e.start === 'START').map((e) => e.end)).toEqual(['Q1'])
     // 判準與頁面公式一致（F-SO.12、F-SO.1、F-SO.5、F-SO.7）
-    expect(node(g, 'Q1')).toContain(R`$\sigma_{\min}(\hat{\mathbf J}) \gt z\cdot\lVert\mathrm{se}\rVert_F$`)
-    expect(node(g, 'Q1')).toContain(R`$\lambda_{\min}(\mathbf R) \gt 0$`)
-    expect(node(g, 'Q2')).toContain(R`$\hat K - z\cdot\mathrm{se} \gt 0$`)
-    expect(node(g, 'Q3')).toContain(R`$g \lt g_{\mathrm{crit}}(d)$`)
-    expect(node(g, 'Q3')).toContain(R`$\rho(\mathbf I + \mathbf M\mathbf J) \lt 1$`)
-    expect(node(g, 'Q6')).toContain('T')
+    expect(node(a, 'Q1')).toContain(R`$\sigma_{\min}(\hat{\mathbf J}) \gt z\cdot\lVert\mathrm{se}\rVert_F$`)
+    expect(node(a, 'Q1')).toContain(R`$\lambda_{\min}(\mathbf R) \gt 0$`)
+    expect(node(a, 'Q2')).toContain(R`$\hat K - z\cdot\mathrm{se} \gt 0$`)
+    expect(node(a, 'Q3')).toContain(R`$g \lt g_{\mathrm{crit}}(d)$`)
+    expect(node(a, 'Q3')).toContain(R`$\rho(\mathbf I + \mathbf M\mathbf J) \lt 1$`)
+    expect(node(b, 'Q6')).toContain('T')
     // 技術審查 R14：σ_δt 是還沒經過 PLL 的 DTC 補償誤差 RMS（符號表），不可標成「輸出 σ_δt」；第六格驗收的是輸出的 jitter 與 spur（δt 經 T）
-    expect(node(g, 'Q6')).toContain('輸出 jitter 與 spur')
-    expect(node(g, 'Q6')).toContain(R`$\delta t$ 經 $T$`)
-    expect(D.CHART_SIGNOFF_FLOW).not.toMatch(/輸出\s*\$\\sigma_\{\\delta t\}\$/)
-    expect(D.CHART_SIGNOFF_FLOW).toMatch(/class OK ok/)
-    expect(D.CHART_SIGNOFF_FLOW).toMatch(/class BAD warn/)
+    expect(node(b, 'Q6')).toContain('輸出 jitter 與 spur')
+    expect(node(b, 'Q6')).toContain(R`$\delta t$ 經 $T$`)
+    expect(D.CHART_SIGNOFF_FLOW_2).not.toMatch(/輸出\s*\$\\sigma_\{\\delta t\}\$/)
+    expect(D.CHART_SIGNOFF_FLOW_2).toMatch(/class OK ok/)
+    for (const chart of [D.CHART_SIGNOFF_FLOW, D.CHART_SIGNOFF_FLOW_2]) expect(chart).toMatch(/class BAD warn/)
   })
 
   it('freeze ±Δ：Ŝ = (Ḡ₊ − Ḡ₋)/(2Δ)（加法點 ＋Ḡ₊、−Ḡ₋）、K̂ = −Ŝ、se = σ_η/(Δ√(2M))，三分法判決和 polarityVerdict 一致（公式在圖上是 LaTeX）', async () => {
@@ -325,16 +334,21 @@ describe('Sign-off 頁的方塊圖（真正的 mermaid）', () => {
     expect(Math.abs(exact - spurDbc(13e9, 0.5))).toBeLessThan(1e-3)
   })
 
-  it('矽上量測迴圈：數位側 freeze → 強制 w₀ ± Δ → 丟 settling → 讀 M 個 block → K̂、se → 判決；儀器側 spur（經 |T| 的輸出量）→ F-SO.13 反推 A_t → 和 w* 比對；兩個出口都回到下一個 channel', async () => {
+  it('矽上量測迴圈（兩張）：數位側 freeze → 強制 w₀ ± Δ → 丟 settling → 讀 M 個 block → K̂、se → 判決；儀器側 spur（經 |T| 的輸出量）→ F-SO.13 反推 A_t → 和 w* 比對；兩個出口都回到下一個 channel', async () => {
     const g = await flow(D.CHART_SILICON_LOOP)
-    const chain: [string, string][] = [['SEL', 'FRZ'], ['FRZ', 'DISC'], ['DISC', 'RD'], ['RD', 'EST'], ['EST', 'V'], ['V', 'REL'], ['V', 'KO'], ['REL', 'SA'], ['SA', 'INV'], ['INV', 'OK'], ['OK', 'NEXT'], ['KO', 'NEXT'], ['NEXT', 'SEL']]
+    const si = await flow(D.CHART_SILICON_INSTRUMENT)
+    const chain: [string, string][] = [['SEL', 'FRZ'], ['FRZ', 'DISC'], ['DISC', 'RD'], ['RD', 'EST'], ['EST', 'V'], ['V', 'REL'], ['V', 'KO'], ['KO', 'NEXT'], ['NEXT', 'SEL']]
     for (const [a, b] of chain) expect(hasEdge(g, a, b), `${a} → ${b}`).toBe(true)
-    expect(g.vertices.find((v) => v.id === 'V')?.type).toBe('diamond')
+    for (const [a, b] of [['V', 'REL'], ['REL', 'SA'], ['SA', 'INV'], ['INV', 'OK'], ['OK', 'NEXT']]) expect(hasEdge(si, a, b), `儀器側 ${a} → ${b}`).toBe(true)
+    expect(g.vertices.find((v) => v.id === 'V')?.type).toBe('hexagon')
     expect(edgeText(g, 'V', 'REL')).toBe('是')
     expect(edgeText(g, 'V', 'KO')).toBe('否')
     // 通過的出口只能從「反推、比對」來；失敗的出口不接儀器量測（keep-out／反相 q 之前不用量 spur）
-    expect(g.edges.filter((e) => e.end === 'OK').map((e) => e.start)).toEqual(['INV'])
+    expect(si.edges.filter((e) => e.end === 'OK').map((e) => e.start)).toEqual(['INV'])
     expect(g.edges.filter((e) => e.start === 'KO').map((e) => e.end)).toEqual(['NEXT'])
+    expect(si.vertices.some((v) => v.id === 'KO')).toBe(false)
+    expect(node(g, 'REL')).toContain('接下一張圖')
+    expect(node(si, 'V')).toContain('極性通過')
     // 圖上的公式與頁面一致：Δ ≤ 0.3σ_v（F-SO.2）、M 的下限（F-SO.3）、K̂ 與 se（F-SO.1／F-SO.3）、判決、反推（F-SO.13）
     expect(node(g, 'FRZ')).toContain(R`$w = w_0 \pm \Delta$`)
     expect(node(g, 'FRZ')).toContain(R`$\Delta \le 0.3\,\sigma_v$`)
@@ -342,16 +356,16 @@ describe('Sign-off 頁的方塊圖（真正的 mermaid）', () => {
     expect(node(g, 'EST')).toContain(R`$\hat K = -(\bar G_+ - \bar G_-)/(2\Delta)$`)
     expect(node(g, 'EST')).toContain(R`$\mathrm{se} = \sigma_\eta/(\Delta\sqrt{2M})$`)
     expect(node(g, 'V')).toContain(R`$\hat K - z\cdot\mathrm{se} \gt 0$`)
-    expect(node(g, 'SA')).toContain(R`$\alpha f_{\mathrm{ref}}$`)
-    expect(node(g, 'SA')).toContain('不是 PD 端') // 技術審查的提醒：儀器量到的是經 |T| 的輸出量
-    expect(node(g, 'INV')).toContain(R`$A_t = 2\cdot10^{\mathrm{spur}/20}/(2\pi f_{\mathrm{out}}\lvert T\rvert)$`)
-    expect(node(g, 'INV')).toContain('F-SO.13')
+    expect(node(si, 'SA')).toContain(R`$\alpha f_{\mathrm{ref}}$`)
+    expect(node(si, 'SA')).toContain('不是 PD 端') // 技術審查的提醒：儀器量到的是經 |T| 的輸出量
+    expect(node(si, 'INV')).toContain(R`$A_t = 2\cdot10^{\mathrm{spur}/20}/(2\pi f_{\mathrm{out}}\lvert T\rvert)$`)
+    expect(node(si, 'INV')).toContain('F-SO.13')
     expect(node(g, 'KO')).toContain('keep-out')
     // 圖上沒有 sample 速率的 [n]（block 平均與暫存器讀出）；沒有特定晶片的名稱
-    expect(D.CHART_SILICON_LOOP).not.toMatch(/\[n\]/)
-    expect(D.CHART_SILICON_LOOP).toMatch(/class OK ok/)
+    for (const chart of [D.CHART_SILICON_LOOP, D.CHART_SILICON_INSTRUMENT]) expect(chart).not.toMatch(/\[n\]/)
+    expect(D.CHART_SILICON_INSTRUMENT).toMatch(/class OK ok/)
     expect(D.CHART_SILICON_LOOP).toMatch(/class KO warn/)
-    expect(D.CHART_SILICON_LOOP).toMatch(/class SA alt/)
+    expect(D.CHART_SILICON_INSTRUMENT).toMatch(/class SA alt/)
     // 數值：§8.5 表格的那一組（σ_v = 200 fs ⇒ Δ = 60 fs、C = 0.1、N = 1024、z = 3 ⇒ 每側 8 個 block）；圖上的 M 下限就是 requiredBlocks
     const plan = polarityReadoutPlan({ sigmaV: 200, deltaRatio: 0.3, C: 0.1, N: 1024, fRefHz: 100e6, z: 3 })
     expect(plan.delta).toBe(60)

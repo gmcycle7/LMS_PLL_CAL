@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Callout } from './Callout'
 import { DiagramFrame } from './DiagramFrame'
 import { sanitizeMermaidSource, svgNaturalSize, withReadableMinWidth, withSvgIdSuffix } from './mermaidSource'
+import { unbundledMermaidDiagram, unbundledMermaidMessage } from './mermaidDiagrams'
 import { diagramConfig } from './mermaidTheme'
 import { useOptionalSettings } from './optionalSettings'
 import { cssVar, useDocumentTheme } from './theme'
@@ -37,6 +38,11 @@ export function renderMermaid(chart: string, theme: 'light' | 'dark', isCancelle
   const id = `c-mermaid-${++counter}`
   const job = queue.then(async () => {
     if (isCancelled?.()) throw new MermaidCancelled()
+    const source = sanitizeMermaidSource(chart)
+    // build 只打包白名單裡的圖型（mermaidDiagrams.ts；plugins/mermaidWhitelist.ts 把其餘換成丟錯的 stub）。
+    // dev server 與測試沒有那個 plugin，所以在這裡先擋：三種環境看到同一句錯誤，而不是只有部署後才壞。
+    const unbundled = unbundledMermaidDiagram(source)
+    if (unbundled) throw new Error(unbundledMermaidMessage(unbundled.id))
     const mermaid = await loadMermaid()
     mermaid.initialize({
       startOnLoad: false,
@@ -55,7 +61,7 @@ export function renderMermaid(chart: string, theme: 'light' | 'dark', isCancelle
       /* ignore */
     }
     try {
-      const { svg } = await mermaid.render(id, sanitizeMermaidSource(chart))
+      const { svg } = await mermaid.render(id, source)
       return withReadableMinWidth(svg)
     } finally {
       // 失敗時 mermaid 可能留下暫存節點

@@ -10,7 +10,7 @@
  *   Mermaid 11 把標籤當 Markdown：單獨的 ASCII「+」「-」會被當成清單，畫面上變成「Unsupported markdown: list」。
  * - 圖上的訊號名稱、正負號與箭頭方向都和「一條方程式」那一節的推導一致（$\delta = a - w$；$G_k = K_q\,(C\,\delta_k + B) + \eta_k$）。
  * - 版面（docs/teaching-style.md §8）：桌機正文欄約 900px，三張圖都畫成由上到下（`flowchart TB`），自然寬度不超過 930px、不需要橫向捲動；
- *   檢查流程的紅色方塊與菱形的長文字用 <br/> 換行，才不會被菱形撐寬。
+ *   檢查流程的紅色方塊與六角形（判斷格）的長文字用 <br/> 換行，才不會把圖撐寬。
  */
 import { SYSTEM_BLOCK_LABEL, type SystemBlock } from '@/components'
 
@@ -44,27 +44,33 @@ export const CIRC: readonly string[] = [1, 2, 3, 4, 5, 6].map((n) => String.raw`
  * 這一格代表「被校正的那個元件」：DTC 的 gain（GOS）或 PMUX 的相位偏移（PHOS）。兩者的位置不同——DTC 在 reference 端、PMUX 在回授路徑上——所以標籤各自註明。
  * 對應線性化方程式 $e[n] = (a - w)\,u[n] + \varepsilon_{\mathrm{det}}[n] + v[n]$：
  *   $(a - w)$ 來自 DTC / PMUX 的係數誤差、$u = h * x$ 來自 PLL error path、$\varepsilon_{\mathrm{det}}$ 來自 offset / INL、$v$ 是 comparator 前的雜訊。
+ *
+ * 版面：① 用加長的虛線 -..- 掛在 DSM 下面；節點與連線的宣告順序是在瀏覽器裡搜尋出來的，14 條線兩兩不相交（以 getPointAtLength 取樣計算）。
+ * dagre 依宣告順序排左右，調動任何一行都可能再出現交叉，改了要重新量、重新看圖。
  */
 export const CONDITION_MAP_CHART = String.raw`flowchart TB
+%%{init: {"flowchart": {"nodeSpacing": 30, "rankSpacing": 30}}}%%
   DSM["DSM / FCW<br/>code $x[n]$"]
   DTC["DTC（reference 端）<br/>或 PMUX（回授端）<br/>補償量 $= w\cdot x$<br/>真值 $a$（GOS / PHOS）"]
-  PLL["PLL error path<br/>$u = h * x$<br/>$\lvert H\rvert$、$\phi$"]
-  CMP["1-bit comparator<br/>$q = \mathrm{sign}(e)$<br/>雜訊 $\sigma_v$"]
   GMAC["GMAC<br/>$G = \frac{1}{N}\sum q\cdot x[n-D]$"]
   UPD["係數更新<br/>$w \leftarrow w + \mu\cdot G$<br/>（晚 $d$ 個 block）"]
   OUT["PLL 輸出<br/>jitter / spur"]
-  DSM --> DTC --> PLL
-  PLL -- "PD 輸出 $e[n]$" --> CMP
-  CMP --> GMAC --> UPD
-  UPD -- "$w$（6-bit 暫存器）" --> DTC
+  DSM --> DTC
+  GMAC --> UPD
   DSM -. "$x[n-D]$" .-> GMAC
+  C5(["${CIRC[4]} ${N[4]}<br/>$w^* = a + B/C$"]) -.- DTC
+  CMP["1-bit comparator<br/>$q = \mathrm{sign}(e)$<br/>雜訊 $\sigma_v$"]
+  CMP --> GMAC
   DTC -- "$\delta t = x\cdot\delta w$，經 $T$" --> OUT
-  C1(["${CIRC[0]} ${N[0]}<br/>$\lambda_{\min} \gt 0$"]) -.- DSM
+  OUT -.- C6(["${CIRC[5]} ${N[5]}<br/>$\sigma_{\delta t}$、spur"])
   C2(["${CIRC[1]} ${N[1]}<br/>$C = E[x\,u] \gt 0$"]) -.- PLL
   C3(["${CIRC[2]} ${N[2]}<br/>$0 \lt g \lt g^*$"]) -.- UPD
   C4(["${CIRC[3]} ${N[3]}<br/>$\sigma_w$ 夠小"]) -.- CMP
-  C5(["${CIRC[4]} ${N[4]}<br/>$w^* = a + B/C$"]) -.- DTC
-  OUT -.- C6(["${CIRC[5]} ${N[5]}<br/>$\sigma_{\delta t}$、spur"])`
+  PLL["PLL error path<br/>$u = h * x$<br/>$\lvert H\rvert$、$\phi$"]
+  DTC --> PLL
+  UPD -- "$w$（6-bit 暫存器）" --> DTC
+  PLL -- "PD 輸出 $e[n]$" --> CMP
+  DSM -..- C1(["${CIRC[0]} ${N[0]}<br/>$\lambda_{\min} \gt 0$"])`
 
 /**
  * 六個條件的檢查流程（由上到下就是 thesisModel.ts 的 CONDITION_ORDER）。
@@ -72,12 +78,13 @@ export const CONDITION_MAP_CHART = String.raw`flowchart TB
  * $\sigma_w$ 與 $\Delta w = B/C$ 都有了才能換算成 DTC-referred 的 $\sigma_{\delta t}$ 與輸出的單 tone spur。六個都要過；任何一個「否」就停下來修那一塊。
  */
 export const CONDITION_FLOW_CHART = String.raw`flowchart TB
-  Q1{"${CIRC[0]} ${N[0]}？<br/>$\lambda_{\min} \gt 0$"}
-  Q2{"${CIRC[1]} ${N[1]}？<br/>$C = E[x\cdot u] \gt 0$"}
-  Q3{"${CIRC[2]} ${N[2]}？<br/>$0 \lt g \lt g^*(d)$，<br/>$g = \mu\cdot K_q\cdot C$"}
-  Q4{"${CIRC[3]} ${N[3]}？<br/>$\sigma_w$ 在預算內"}
-  Q5{"${CIRC[4]} ${N[4]}？<br/>$w^* - a = B/C$<br/>在預算內"}
-  Q6{"${CIRC[5]} ${N[5]}？<br/>合計 $\sigma_{\delta t}$ 與 spur"}
+%%{init: {"flowchart": {"nodeSpacing": 30, "rankSpacing": 30}}}%%
+  Q1{{"${CIRC[0]} ${N[0]}？<br/>$\lambda_{\min} \gt 0$"}}
+  Q2{{"${CIRC[1]} ${N[1]}？<br/>$C = E[x\cdot u] \gt 0$"}}
+  Q3{{"${CIRC[2]} ${N[2]}？<br/>$0 \lt g \lt g^*(d)$，$g = \mu\cdot K_q\cdot C$"}}
+  Q4{{"${CIRC[3]} ${N[3]}？<br/>$\sigma_w$ 在預算內"}}
+  Q5{{"${CIRC[4]} ${N[4]}？<br/>$w^* - a = B/C$ 在預算內"}}
+  Q6{{"${CIRC[5]} ${N[5]}？<br/>合計 $\sigma_{\delta t}$ 與 spur"}}
   OK(["六個都通過<br/>才是成功的 calibration"])
   Q1 -- "是" --> Q2
   Q2 -- "是：有了 $C$ 才能算 $g$" --> Q3
@@ -104,11 +111,12 @@ export const CONDITION_FLOW_CHART = String.raw`flowchart TB
  * 畫成由上到下（8 個串接的方塊，橫著排會超過 1700px）：兩個干擾（$B$、$\eta_k$）從旁邊加進來，$w_k$ 的負回授沿右側回到最上面的加法點。
  */
 export const BLOCK_EQUATION_CHART = String.raw`flowchart TB
+%%{init: {"flowchart": {"nodeSpacing": 30, "rankSpacing": 26}}}%%
   A(["$a$<br/>真值"]) -- "＋" --> S1(("＋"))
-  S1 -- "$\delta_k = a - w_k$" --> CC["$\times C$<br/>$C = E[x\cdot u]$<br/>條件 ${CIRC[1]}：看它的正負"]
+  S1 -- "$\delta_k = a - w_k$" --> CC["$\times C$，$C = E[x\cdot u]$<br/>條件 ${CIRC[1]}：看它的正負"]
   CC -- "＋" --> S2(("＋"))
   BB(["$B = E[x\cdot\varepsilon_{\mathrm{det}}]$<br/>條件 ${CIRC[4]}：bias 的來源"]) -- "＋" --> S2
-  S2 -- "$C\cdot\delta_k + B$" --> KQ["$\times K_q$<br/>comparator 的統計增益<br/>$K_q = \sqrt{2/\pi}/\sigma_v$"]
+  S2 -- "$C\cdot\delta_k + B$" --> KQ["$\times K_q$（comparator 的統計增益）<br/>$K_q = \sqrt{2/\pi}/\sigma_v$"]
   KQ -- "＋" --> S3(("＋"))
   ETA(["$\eta_k$：GMAC 雜訊<br/>變異數 $\sigma_\eta^2 \approx P_x/N$<br/>條件 ${CIRC[3]}"]) -- "＋" --> S3
   S3 -- "$G_k = K_q\cdot(C\cdot\delta_k + B) + \eta_k$" --> MU["$\times \mu$<br/>learning rate"]

@@ -104,8 +104,8 @@ describe('Models 頁的方塊圖（真正的 mermaid parser）', () => {
     mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'default', suppressErrorRendering: true })
   })
 
-  it('清單：三張圖（模型層級階梯、Block Sign-LMS 兩層迴圈、GMAC datapath），diagrams.ts 匯出的每張圖都在清單裡', () => {
-    expect(MODEL_CHARTS.map((c) => c.name)).toEqual(['LEVEL_CHART', 'CHART_BLOCK_SIGN_LMS', 'CHART_GMAC_DATAPATH'])
+  it('清單：四張圖（模型層級階梯、Block Sign-LMS 內層、外層、GMAC datapath），diagrams.ts 匯出的每張圖都在清單裡', () => {
+    expect(MODEL_CHARTS.map((c) => c.name)).toEqual(['LEVEL_CHART', 'CHART_BLOCK_SIGN_LMS', 'CHART_BLOCK_SIGN_LMS_OUTER', 'CHART_GMAC_DATAPATH'])
     const exported = Object.entries(D).filter(([, v]) => typeof v === 'string' && /^(flowchart|stateDiagram|sequenceDiagram)/.test(v as string))
     expect(exported.map(([k]) => k).sort()).toEqual(MODEL_CHARTS.map((c) => c.name).sort())
     for (const [k, v] of exported) expect(MODEL_CHARTS.find((c) => c.name === k)?.chart).toBe(v)
@@ -152,27 +152,40 @@ describe('Models 頁的方塊圖（真正的 mermaid parser）', () => {
     expect(LEVEL_ROWS.filter((r) => r.status === 'partial').length).toBe(4)
   })
 
-  it('Block Sign-LMS 兩層迴圈：方塊的順序、極性與取樣率和 F-15.1／F-15.2、以及 blockLms.ts 實際執行的程式一致', async () => {
+  it('Block Sign-LMS 兩層迴圈（內層、外層各一張）：方塊的順序、極性與取樣率和 F-15.1／F-15.2、以及 blockLms.ts 實際執行的程式一致', async () => {
     const chart = D.CHART_BLOCK_SIGN_LMS
     const g = await flow(chart)
-    // 內層（sample rate）：x → DTC 誤差 → H_PD → ＋（offset、雜訊）→ comparator → × x_ref
-    for (const [a, b] of [['X', 'DTC'], ['DTC', 'HPD'], ['HPD', 'S'], ['BV', 'S'], ['S', 'CMP'], ['CMP', 'MUL'], ['X', 'MUL'], ['MUL', 'AVG'], ['AVG', 'UPD'], ['UPD', 'REG'], ['REG', 'DTC']]) {
+    const outer = await flow(D.CHART_BLOCK_SIGN_LMS_OUTER)
+    // 內層（sample rate）：x → DTC 誤差 → H_PD → ＋（offset、雜訊）→ comparator → × x_ref → 送到外層
+    for (const [a, b] of [['X', 'DTC'], ['REG', 'DTC'], ['DTC', 'HPD'], ['HPD', 'S'], ['BV', 'S'], ['S', 'CMP'], ['CMP', 'MUL'], ['X', 'MUL'], ['MUL', 'OUT']]) {
       expect(hasEdge(g, a, b), `${a} → ${b}`).toBe(true)
     }
+    // 外層（block rate）：內層的乘積 → GMAC → 更新 → gain register → 內層的 DTC
+    for (const [a, b] of [['MUL', 'AVG'], ['AVG', 'UPD'], ['UPD', 'REG'], ['REG', 'DTC']]) expect(hasEdge(outer, a, b), `外層 ${a} → ${b}`).toBe(true)
+    expect(g.edges).toHaveLength(9)
+    expect(outer.edges).toHaveLength(4)
     expect(edgeText(g, 'HPD', 'S')).toBe('＋')
     expect(edgeText(g, 'BV', 'S')).toBe('＋')
     expect(edgeText(g, 'S', 'CMP')).toBe(R`$e[n]$`)
     expect(edgeText(g, 'CMP', 'MUL')).toBe(R`$q[n]$`)
     expect(edgeText(g, 'X', 'MUL')).toContain(R`$x_{\mathrm{ref}}[n]$`)
-    expect(edgeText(g, 'AVG', 'UPD')).toBe(R`$G_k$`)
-    expect(edgeText(g, 'REG', 'DTC')).toContain(R`$w_{\mathrm{app}}$`)
+    expect(edgeText(g, 'MUL', 'OUT')).toBe(R`$q[n]\cdot x_{\mathrm{ref}}[n]$`)
+    expect(node(outer, 'MUL')).toContain(R`$q[n]\cdot x_{\mathrm{ref}}[n]$`)
+    expect(node(outer, 'MUL')).toContain(R`共 $N$ 個`)
+    expect(edgeText(outer, 'AVG', 'UPD')).toBe(R`$G_k$`)
+    expect(edgeText(outer, 'REG', 'DTC')).toBe(R`$w_{\mathrm{app}}$`)
+    expect(node(g, 'REG')).toContain(R`$w_{\mathrm{app}}$（整個 block 內不變）`)
+    // 兩張圖的接頭互相指對方
+    expect(node(g, 'OUT')).toContain('外層的 GMAC')
+    expect(node(g, 'REG')).toContain('外層的 gain register')
+    expect(node(outer, 'DTC')).toContain('內層')
     // 極性 δ = a − w：DTC 誤差是 (a − w_app)·x；tie 規則 e ≥ 0 ⇒ q = +1（E07）
     expect(node(g, 'DTC')).toContain(R`$(a - w_{\mathrm{app}})\cdot x$`)
     expect(node(g, 'DTC')).toContain(R`$+ c_2\cdot x^2 + c_3\cdot x^3 + o$`)
     expect(node(g, 'CMP')).toContain(R`$e \ge 0$ 時 $q = +1$，否則 $q = -1$`)
-    expect(node(g, 'AVG')).toContain(R`$G_k = \frac{1}{N}\sum q[n]\cdot x_{\mathrm{ref}}[n]$`)
-    expect(node(g, 'UPD')).toContain(R`$w_{k+1} = w_k + \mu\cdot G_k$`)
-    expect(node(g, 'REG')).toContain(R`$w_{\mathrm{app}} = \mathrm{phys}(w_{k-d})$`)
+    expect(node(outer, 'AVG')).toContain(R`$G_k = \frac{1}{N}\sum q[n]\cdot x_{\mathrm{ref}}[n]$`)
+    expect(node(outer, 'UPD')).toContain(R`$w_{k+1} = w_k + \mu\cdot G_k$`)
+    expect(node(outer, 'REG')).toContain(R`$w_{\mathrm{app}} = \mathrm{phys}(w_{k-d})$`)
     expect(node(g, 'HPD')).toContain('狀態跨 block 持續')
     // 架構（docs/assumptions.md §2a）：DTC 在 reference 端，它的殘餘誤差從 PD 的 reference 輸入進入主 PLL；
     // H_PD 的輸出是 PD 的輸出，comparator 的輸入只從那裡（加法點 S）來——不是從 DTC、也不是從 gain register
@@ -183,14 +196,11 @@ describe('Models 頁的方塊圖（真正的 mermaid parser）', () => {
     expect(g.edges.filter((e) => e.end === 'S').map((e) => e.start).sort()).toEqual(['BV', 'HPD'])
     expect(g.edges.filter((e) => e.end === 'HPD').map((e) => e.start)).toEqual(['DTC'])
     for (const from of ['DTC', 'X', 'REG']) expect(hasEdge(g, from, 'CMP'), `${from} → CMP`).toBe(false)
-    expect(chart).not.toMatch(/divider|Divider|DIV\b/)
-    // 兩個取樣率各自一個 subgraph：內層索引 n、外層索引 k；sample-rate 的方塊在內層、block-rate 的在外層
-    const sub = /subgraph FS\["([^"]*)"\]([\s\S]*?)\n {2}end\n {2}subgraph FU\["([^"]*)"\]([\s\S]*?)\n {2}end/.exec(chart)
-    expect(sub).toBeTruthy()
-    expect(sub![1]).toContain(R`索引 $n$`)
-    expect(sub![3]).toContain(R`索引 $k$`)
-    for (const id of ['DTC', 'HPD', 'CMP', 'MUL']) expect(sub![2], id).toMatch(new RegExp(`\\b${id}[\\[(]`))
-    for (const id of ['AVG', 'UPD', 'REG']) expect(sub![4], id).toMatch(new RegExp(`\\b${id}\\[`))
+    expect(chart + D.CHART_BLOCK_SIGN_LMS_OUTER).not.toMatch(/divider|Divider|DIV\b/)
+    // 兩個取樣率各自一張圖：sample-rate 的方塊只在內層，block-rate 的只在外層
+    for (const id of ['AVG', 'UPD']) expect(g.vertices.some((v) => v.id === id), id).toBe(false)
+    for (const id of ['HPD', 'CMP', 'S']) expect(outer.vertices.some((v) => v.id === id), id).toBe(false)
+    expect(chart).not.toMatch(/G_k|w_\{k\+1\}/)
     // 與實際執行的程式逐行對照（core region；頁面的 CodeCompare 顯示的就是這幾段）
     const inner = extractRegion(blockLmsSrc, 'blockLmsInnerLoop')
     const order = ['let dt = coef * x', 'pathF.step(dt)', 'const e = u + bOff', 'e >= 0 ? 1 : qLo', 'acc += q * xrn']
@@ -268,25 +278,23 @@ describe('Models 頁的方塊圖（真正的 mermaid parser）', () => {
     }
   }, 120_000)
 
-  it('版面：桌機正文欄（約 900px）放得下、不用橫向捲動——兩層迴圈由上到下、datapath 折成三列、階梯圖的長標籤換行；沒有過長的單行（實際尺寸由 scripts/diagram-audit.mjs 量）', async () => {
+  it('版面：桌機正文欄（約 900px）放得下、不用橫向捲動——內層迴圈由上到下、外層是短的橫鏈、datapath 折成三列、階梯圖的長標籤換行；沒有過長的單行（實際尺寸由 scripts/diagram-audit.mjs 量）', async () => {
     expect(D.LEVEL_CHART).toMatch(/^flowchart LR/)
     expect(D.CHART_BLOCK_SIGN_LMS).toMatch(/^flowchart TB/)
+    expect(D.CHART_BLOCK_SIGN_LMS_OUTER).toMatch(/^flowchart LR/)
     expect(D.CHART_GMAC_DATAPATH).toMatch(/^flowchart TB/)
-    // 兩層迴圈：內層（FS）在上、外層（FU）在下，兩個 subgraph 並列，沒有巢狀
-    const loop = await flow(D.CHART_BLOCK_SIGN_LMS)
-    expect(loop.subgraphs.map((s) => s.id)).toEqual(['FS', 'FU'])
     for (const c of MODEL_CHARTS) expect(overlongLines(c.chart), c.name).toEqual([])
   }, 60_000)
 
-  it('圖內的數學都是 LaTeX：兩層迴圈與 datapath 的變數標籤都含 `$...$`，且成對；subgraph 標題的公式也由 KaTeX 排版', async () => {
+  it('圖內的數學都是 LaTeX：兩層迴圈與 datapath 的變數標籤都含 `$...$`，且成對；兩層迴圈畫出來沒有殘留的 `$`', async () => {
     for (const c of MODEL_CHARTS) {
       expect(quotedLabels(c.chart).some(hasMath), c.name).toBe(true)
       for (const label of quotedLabels(c.chart)) expect((label.match(/(?<!\\)\$/g) ?? []).length % 2, `${c.name}：「${label}」的 $ 要成對`).toBe(0)
     }
-    // subgraph 標題含 $n$、$k$、$N$：標題裡沒有殘留 `$`，公式個數也計入 mathCount
-    const r = await renderMermaidForTest(D.CHART_BLOCK_SIGN_LMS)
-    expect(r.text).toContain('內層迴圈')
-    expect(r.text).toContain('外層迴圈')
-    expect(r.text).not.toContain('$')
+    for (const chart of [D.CHART_BLOCK_SIGN_LMS, D.CHART_BLOCK_SIGN_LMS_OUTER]) {
+      const r = await renderMermaidForTest(chart)
+      expect(r.text).not.toContain('$')
+      expect(r.mathCount).toBe(mathLabelCount(chart))
+    }
   }, 60_000)
 })

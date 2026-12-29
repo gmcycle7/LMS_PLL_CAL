@@ -3,6 +3,7 @@ import { Callout, Section, Tex } from '@/components'
 import { W1, loopF3dB } from '@/simulation/models/sspll'
 import { BAND, FREF_MHZ, GOS_SCAN, LOOP_KEYS, LOOPS, PARAMS, PRED, P_ONLY, REMEDY, SUMMARY, SURE, SURE_GOLDEN, type LoopKey } from '../data'
 import { Claim, DataTable, Diagram, FigRef, Formula, Src, fp, fx, intervalsText, r } from '../common'
+import { useCaseData } from '../lazyData'
 
 const scanLoops = Object.entries(GOS_SCAN).filter(([k, v]) => !k.startsWith('_') && typeof v === 'object')
 const nScanLoops = scanLoops.length
@@ -18,6 +19,8 @@ export function S00Conclusion() {
   const map = PARAMS.map_j4096
   const kHatCrit = PARAMS.remedy_kernels.fx_typeI_model.K_hat_critical
   const pOnlyBw = { L2: loopF3dB(P_ONLY.L2) * FREF_MHZ, L3a: loopF3dB(P_ONLY.L3) * FREF_MHZ, L3b: loopF3dB(P_ONLY.L3exact) * FREF_MHZ }
+  // 結論表只有「大訊號反向 α 數」這一格讀 pred_vs_sim.json（延後載入，./lazyData）：本節接近視窗就開始載入，到之前那一格顯示「載入中」
+  const pred = useCaseData(['pred'], 'cs-0')
 
   const rows: [ReactNode, (k: LoopKey) => ReactNode][] = [
     [
@@ -80,6 +83,7 @@ export function S00Conclusion() {
     [
       <>大訊號（1-bit，<Tex>{r`A\to\infty`}</Tex>）反向 <Tex>{r`\alpha`}</Tex> 數（fine grid 500 點）</>,
       (k) => {
+        if (pred.status !== 'ready') return pred.status === 'error' ? '載入失敗' : '載入中…'
         const n = PRED.large_signal_counts[k].raw['A=inf'].periodic
         return k === 'L1' ? `${n}（全部是 GOS，在 k/8 正下方）` : String(n)
       },

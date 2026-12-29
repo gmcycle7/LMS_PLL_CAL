@@ -29,10 +29,16 @@ const T = String.raw
 export const SYSTEM_FOCUS: SystemBlock[] = ['res', 'scale', 'acc']
 
 /**
- * 每張圖第一行的版面設定：節點間距與層距略小於 mermaid 預設（50 / 50），圖才不會過高過寬。
+ * 每張圖第二行的版面設定（第一行是 flowchart 與方向）：節點間距與層距略小於 mermaid 預設（50 / 50），圖才不會過高過寬。
  * 這是 mermaid 的 init directive（以 %% 開頭，不支援的版本會把它當成註解略過，圖仍然畫得出來）。
  */
 const INIT = '%%{init: {"flowchart": {"nodeSpacing": 34, "rankSpacing": 38}}}%%'
+
+/** 圖 3-4 專用：第二個子圖的標題上面有 LR 排版的節點，標題下方要多留空間，否則會被方塊蓋住 */
+const INIT_TITLED = '%%{init: {"flowchart": {"nodeSpacing": 34, "rankSpacing": 38, "subGraphTitleMargin": {"top": 2, "bottom": 10}}}}%%'
+
+/** 圖 3-21 專用：層數多（9 層、每條線都有標籤），間距再收緊才能壓在 900px 以內（縮放不低於 0.8） */
+const INIT_TIGHT = '%%{init: {"flowchart": {"nodeSpacing": 28, "rankSpacing": 22}}}%%'
 
 const CLASSDEFS = [
   '  classDef focus fill:#1f5fa8,stroke:#0d3b6e,color:#ffffff',
@@ -42,8 +48,8 @@ const CLASSDEFS = [
 ].join('\n')
 
 /** 圖 3-1｜同一個隨機因子 f[n]，三種平均法 → 三種收斂、三個界限（本章地圖） */
-export const CHART_THREE_PATHS = T`${INIT}
-flowchart TB
+export const CHART_THREE_PATHS = T`flowchart TB
+${INIT}
   F["每一步的隨機因子<br/>$f[n] = 1 - \mu \cdot x[n]^2$"]
   F --> A1["直接平均<br/>$E[f] = 1 - \mu P_x$"]
   F --> A2["先平方再平均<br/>$E[f^2] = g(\mu)$"]
@@ -58,8 +64,8 @@ ${CLASSDEFS}
   class A1,A2,A3 focus`
 
 /** 圖 3-2｜LMS 迴圈（固定 x）：預測 → 比較 → 修正 → 延遲一步 */
-export const CHART_LMS_LOOP = T`${INIT}
-flowchart TB
+export const CHART_LMS_LOOP = T`flowchart TB
+${INIT}
   X["輸入 $x$<br/>（本節固定，例 $x = 2$）"] --> MOD["你的模型<br/>$\times\, w[n]$"]
   X --> SYS["未知系統<br/>$\times\, a$"]
   SYS -- "$+\,y = a \cdot x$" --> CMP(("＋"))
@@ -75,14 +81,14 @@ ${CLASSDEFS}
  * 圖 3-3｜誤差遞迴 δ[n+1] = (1 − μx²)·δ[n]：一階回授迴圈（上：展開；下：合併成增益 p）。
  * Mermaid 會把互不相連的 subgraph 依宣告的相反順序排，所以先宣告下面那一框（MERGE），再宣告上面那一框（EXPAND）。
  */
-export const CHART_ERROR_RECURSION = T`${INIT}
-flowchart LR
+export const CHART_ERROR_RECURSION = T`flowchart LR
+${INIT_TITLED}
   subgraph MERGE["合併之後：繞一圈就乘一次增益"]
     direction LR
     Z2["$z^{-1}$<br/>延遲一步"] -- "$\delta[n]$" --> P2["$\times\, p$<br/>$p = 1 - \mu x^2$"]
     P2 -- "$\delta[n+1] = p \cdot \delta[n]$" --> Z2
   end
-  subgraph EXPAND["展開來看：每一步修掉誤差的一部分"]
+  subgraph EXPAND["展開來看：每步修一部分誤差"]
     direction LR
     Z1["$z^{-1}$<br/>延遲一步"] -- "$+\,\delta[n]$" --> S1(("＋"))
     Z1 -- "$\delta[n]$" --> G1["$\times\, \mu x^2$"]
@@ -93,8 +99,8 @@ ${CLASSDEFS}
   class G1,P2 focus`
 
 /** 圖 3-4｜由 p = 1 − μx² 判斷行為：單調／一步到位／震盪／邊界／發散 */
-export const CHART_POLE_REGIME = T`${INIT}
-flowchart LR
+export const CHART_POLE_REGIME = T`flowchart LR
+${INIT}
   P["算 $p = 1 - \mu x^2$<br/>（$x \ne 0$）"] --> Q{"$|p|$ 和 1 比"}
   Q -- "$|p| \lt 1$" --> SG{"$p$ 的正負"}
   Q -- "$|p| = 1$" --> BD{"$p$ 是 $+1$<br/>還是 $-1$"}
@@ -112,8 +118,8 @@ ${CLASSDEFS}
   class DIV1,DIV2 warn`
 
 /** 圖 3-5｜手算流程：時間常數 τ 與收斂到 ε 的步數 n_ε */
-export const CHART_TAU_FLOW = T`${INIT}
-flowchart TB
+export const CHART_TAU_FLOW = T`flowchart TB
+${INIT}
   A["已知 $x$、$\mu$"] --> B["$x^2$"]
   B --> C["$p = 1 - \mu \cdot x^2$"]
   C --> D["$|p|$<br/>（要 $0 \lt |p| \lt 1$）"]
@@ -126,8 +132,8 @@ ${CLASSDEFS}
   class F,I focus`
 
 /** 圖 3-6｜隨機輸入：迴圈增益 f[n] = 1 − μ·x[n]² 每一步都不同（time-varying gain） */
-export const CHART_RANDOM_GAIN = T`${INIT}
-flowchart LR
+export const CHART_RANDOM_GAIN = T`flowchart LR
+${INIT}
   X["$x[n]$<br/>每一步重新抽（iid）"] --> F["算這一步的增益<br/>$f[n] = 1 - \mu \cdot x[n]^2$"]
   F -- "$f[n]$" --> M(("$\times$"))
   Z["$z^{-1}$<br/>延遲一步"] -- "$\delta[n]$<br/>只含過去的 $x$" --> M
@@ -139,8 +145,8 @@ ${CLASSDEFS}
  * 圖 3-7｜取期望值：隨機增益的迴圈 → 固定增益 (1 − μP_x) 的迴圈（上：一條路徑；下：取期望值之後）。
  * 互不相連的 subgraph 依宣告的相反順序排，所以先宣告 MEAN（下），再宣告 PATH（上）。
  */
-export const CHART_MEAN_PATH = T`${INIT}
-flowchart LR
+export const CHART_MEAN_PATH = T`flowchart LR
+${INIT}
   subgraph MEAN["兩邊取期望值：增益變成固定的"]
     direction LR
     Z2["$z^{-1}$"] -- "$E[\delta[n]]$" --> G2["$\times\, (1 - \mu P_x)$<br/>$P_x = E[x^2]$<br/>（$x[n]$ 與 $\delta[n]$ 獨立，可以拆開）"]
@@ -157,8 +163,8 @@ ${CLASSDEFS}
   class G2 focus`
 
 /** 圖 3-8｜MSD 每步因子 g(μ) 由兩個輸入統計量 P_x、M_4 組成，再和 1 比 */
-export const CHART_G_BUILD = T`${INIT}
-flowchart TB
+export const CHART_G_BUILD = T`flowchart TB
+${INIT}
   X["$x[n]$（iid）"] --> PX["平方後取平均<br/>$P_x = E[x^2]$"]
   X --> M4["四次方後取平均<br/>$M_4 = E[x^4]$"]
   PX --> T1["$\times\, 2\mu$"]
@@ -178,8 +184,8 @@ ${CLASSDEFS}
  * 圖 3-9｜三種分布（功率都是 P_x = 1，mean 界都是 2）：κ 越大，MS 界越嚴（由上到下：±1 → Uniform → Gaussian）。
  * 互不相連的 subgraph 依宣告的相反順序排，所以由下往上宣告：Gaussian、Uniform、±1。
  */
-export const CHART_KURTOSIS_COMPARE = T`${INIT}
-flowchart LR
+export const CHART_KURTOSIS_COMPARE = T`flowchart LR
+${INIT}
   subgraph GA["Gaussian 分布"]
     direction LR
     G1["$\mathcal N(0, 1)$<br/>$|x|$ 沒有上限<br/>偶爾出現很大的 $x^2$"] --> G2["$\kappa = 3$"] --> G3["MS 界 $= 2 \div 3 = 2/3$"]
@@ -198,8 +204,8 @@ ${CLASSDEFS}
   class G3 warn`
 
 /** 圖 3-10｜量測雜訊 v[n] 從哪裡進來：加在誤差 e[n] 上，再被 × μ·x[n] 帶進 δ */
-export const CHART_NOISE_INJECTION = T`${INIT}
-flowchart TB
+export const CHART_NOISE_INJECTION = T`flowchart TB
+${INIT}
   X["$x[n]$"] --> M1(("$\times$"))
   Z["$z^{-1}$<br/>延遲一步"] -- "$\delta[n]$" --> M1
   M1 -- "$+\,\delta[n] \cdot x[n]$" --> A(("＋"))
@@ -213,8 +219,8 @@ ${CLASSDEFS}
   class V,A warn`
 
 /** 圖 3-11｜MSD 的迴圈：每步乘 g，再加上雜訊注入 μ²·P_x·σ_v²；g < 1 時停在不動點 */
-export const CHART_MSD_LOOP = T`${INIT}
-flowchart TB
+export const CHART_MSD_LOOP = T`flowchart TB
+${INIT}
   Z["$z^{-1}$<br/>延遲一步"] -- "$E[\delta[n]^2]$" --> G["$\times\, g(\mu)$<br/>$g = 1 - 2\mu P_x + \mu^2 M_4$"]
   G -- "$+\,g \cdot E[\delta[n]^2]$" --> S(("＋"))
   N(["雜訊每步注入<br/>$\mu^2 \cdot P_x \cdot \sigma_v^2$"]) -- "＋ 注入" --> S
@@ -228,8 +234,8 @@ ${CLASSDEFS}
   class DIV warn`
 
 /** 圖 3-12｜log 域：乘積變成累加器；平均斜率 λ 的正負決定典型路徑 */
-export const CHART_LOG_SUM = T`${INIT}
-flowchart TB
+export const CHART_LOG_SUM = T`flowchart TB
+${INIT}
   F["第 $k$ 步的因子（$k = 0 \ldots n-1$）<br/>$f[k] = 1 - \mu \cdot x[k]^2$，$x[k]$ 為 iid"] --> LN["取 $\ln|\cdot|$"]
   LN -- "$Y[k] = \ln|f[k]|$" --> ACC["累加器 $\sum$<br/>把 $n$ 步的 $Y[k]$ 加起來"]
   ACC -- "$\ln(|\delta[n]| \div |\delta[0]|)$" --> AVG["$\div\, n$，$n \to \infty$（大數法則）<br/>得到 $\lambda = E \ln|f|$"]
@@ -244,8 +250,8 @@ ${CLASSDEFS}
   class EDGE mid`
 
 /** 圖 3-13｜三種收斂的推論關係：實線 = 一定成立；虛線 = 不保證（附反例） */
-export const CHART_IMPLICATIONS = T`${INIT}
-flowchart LR
+export const CHART_IMPLICATIONS = T`flowchart LR
+${INIT}
   MS["Mean-square 收斂<br/>$g \lt 1$"]
   MEAN["Mean 收斂<br/>$|1 - \mu P_x| \lt 1$"]
   AS["Almost-sure 收斂<br/>$\lambda \lt 0$"]
@@ -257,8 +263,8 @@ ${CLASSDEFS}
   class MS focus`
 
 /** 圖 3-14｜標準 Gaussian：μ 軸上的四個區間，各有哪幾種收斂 */
-export const CHART_MU_REGIONS = T`${INIT}
-flowchart TB
+export const CHART_MU_REGIONS = T`flowchart TB
+${INIT}
   R1["$0 \lt \mu \lt 2/3$<br/>mean $\checkmark$、MS $\checkmark$、a.s. $\checkmark$"]
   R2["$2/3 \le \mu \lt 2$<br/>mean $\checkmark$、MS $\times$、a.s. $\checkmark$"]
   R3["$2 \le \mu \lt 2.4212$<br/>mean $\times$、MS $\times$、a.s. $\checkmark$"]
@@ -276,8 +282,8 @@ ${CLASSDEFS}
  * 均方根 |δ[0]|·g^(n/2) 是精確式（F-03.6）；「常態／lognormal／中位數 ≈ e^(n·λ)」是 CLT 近似（F-03.18）。
  * 兩者的比值 ≥ 1 來自 Jensen：λ ≤ ½·ln g（F-03.10）。
  */
-export const CHART_HEAVY_TAIL = T`${INIT}
-flowchart TB
+export const CHART_HEAVY_TAIL = T`flowchart TB
+${INIT}
   SUM["log 域：$L[n] = \ln(|\delta[n]| \div |\delta[0]|)$<br/>$n$ 個 iid 增量的總和（第 4 節的累加器）"]
   SUM -- "中央極限定理" --> NORM["$L[n]$ 近似常態<br/>中心 $n \cdot \lambda$、標準差 $s \cdot \sqrt{n}$"]
   NORM -- "取 $\exp$ 回到線性域" --> LOGN["$|\delta[n]|$ 近似 lognormal<br/>大多數路徑擠在中位數附近，右尾很長"]
@@ -294,8 +300,8 @@ ${CLASSDEFS}
   class LOW warn`
 
 /** 圖 3-16｜手算流程：CLT 預測的收斂比例、分位帶與「九成路徑低於起點」的步數 */
-export const CHART_CLT_FLOW = T`${INIT}
-flowchart TB
+export const CHART_CLT_FLOW = T`flowchart TB
+${INIT}
   IN["已知 $\lambda$、$s$、$n$、$\varepsilon$"] --> C1["中心 $n \cdot \lambda$<br/>（中位數路徑）"]
   IN --> C2["寬度 $s \cdot \sqrt{n}$"]
   IN --> C3["門檻 $\ln \varepsilon$"]
@@ -313,8 +319,8 @@ ${CLASSDEFS}
  * 圖 3-17｜比較：天真 Monte Carlo（跑 n 步再平均 δ²）vs 單步 Monte Carlo（只估 g）（左：天真；右：單步）。
  * 互不相連的 subgraph 依宣告的相反順序排，所以先宣告 ONE（右），再宣告 NAIVE（左）。
  */
-export const CHART_NAIVE_VS_ONESTEP = T`${INIT}
-flowchart TB
+export const CHART_NAIVE_VS_ONESTEP = T`flowchart TB
+${INIT}
   subgraph ONE["本站做法：只抽一步，再用封閉式"]
     direction TB
     O1["抽 $M$ 個 $x$"] --> O2["每個算 $f^2 = (1 - \mu x^2)^2$"] --> O3["樣本平均 $\approx g$"] --> O4["$\mathrm{SE} = \sqrt{(h - g^2) \div M}$<br/>有限且小，$\pm 4$ SE 可信"] --> O5["$E[\delta[n]^2] = g^n \cdot \delta[0]^2$"]
@@ -328,8 +334,8 @@ ${CLASSDEFS}
   class O4,O5 good`
 
 /** 圖 3-18｜Stability Lab 的 Monte Carlo 流程：seed → M 條路徑 → 每步在 log 域累加 → 分位數、收斂比例、天真平均 */
-export const CHART_MC_FLOW = T`${INIT}
-flowchart TB
+export const CHART_MC_FLOW = T`flowchart TB
+${INIT}
   SEED["seed（固定就能重現）"] --> FORK["$M$ 條路徑<br/>各有自己的亂數串流"]
   FORK --> DRAW["抽 $x[n]$（iid）"]
   DRAW --> STEP["走一步（無雜訊時在 log 域）<br/>$\ln|\delta[n+1]| = \ln|\delta[n]| + \ln|1 - \mu \cdot x[n]^2|$"]
@@ -344,8 +350,8 @@ ${CLASSDEFS}
   class NAIVE warn`
 
 /** 圖 3-19｜Stability Lab 的比對：Monte Carlo 量到的量（左）對上不靠這批路徑的預測（右） */
-export const CHART_MC_COMPARE = T`${INIT}
-flowchart LR
+export const CHART_MC_COMPARE = T`flowchart LR
+${INIT}
   A1["MC 中位數<br/>（50% 分位）"] -- "應該重合" --> B1["典型路徑<br/>$\ln(|\delta[n]| \div |\delta[0]|) = n \cdot \lambda$"]
   A2["MC 10%、90% 分位帶"] -- "應該貼齊" --> B2["CLT 預測的分位<br/>$n \cdot \lambda \mp 1.2816 \cdot s \cdot \sqrt{n}$"]
   A3["MC 收斂比例"] -- "相差 0.05 以內" --> B3["CLT 預測的比例<br/>$\Phi((\ln \varepsilon - n \cdot \lambda) \div (s \cdot \sqrt{n}))$"]
@@ -357,8 +363,8 @@ ${CLASSDEFS}
   class A5 warn`
 
 /** 圖 3-20｜設計者的決策流程：我需要哪一個界限？ */
-export const CHART_WHICH_BOUND = T`${INIT}
-flowchart TD
+export const CHART_WHICH_BOUND = T`flowchart TD
+${INIT}
   Q0{"你要保證什麼"}
   Q0 -- "偏差（bias）會消失" --> M["Mean：$|1 - \mu P_x| \lt 1$<br/>$\mu \lt 2/P_x$<br/>最弱：不保證 RMS 有限，<br/>也不保證路徑收斂"]
   Q0 -- "RMS 預算；有雜訊時穩態有限" --> MS["Mean-square：$g \lt 1$<br/>$\mu \lt 2P_x/M_4 = (2/P_x) \div \kappa$"]
@@ -389,8 +395,8 @@ ${CLASSDEFS}
  * X → DIV 排在 X → W 前面，carry 那條長線走最左邊、gain correction 與長長的 w 回授線在右，整張圖沒有任何交叉。
  * 乘法點的第二個輸入用獨立的 X2（同一個 x[i]）而不是一條從 X 拉下來的長虛線，否則那條虛線會和回授線交叉。
  */
-export const CHART_PLL_MAPPING = T`${INIT}
-flowchart TB
+export const CHART_PLL_MAPPING = T`flowchart TB
+${INIT_TIGHT}
   W["Gain correction<br/>$\times\, w[k]$"]
   X["DSM／DTC code<br/>$x[i]$（sample rate）"]
   X -- "carry 控制除數<br/>餘數 $x[i]$ 留在<br/>feedback edge 上" --> DIV["Divider ／ PMUX<br/>（回授路徑）"]
@@ -402,11 +408,11 @@ flowchart TB
   V(["PD／reference 雜訊<br/>$v[i]$"]) -- "$+\,v[i]$" --> PD
   PD["Phase detector（PD）<br/>$e[i] = t'_{\mathrm{ref}}[i] - t_{\mathrm{fb}}[i]$<br/>$= \delta[k] \cdot x[i] + v[i]$"]
   PD -- "$e[i]$" --> LF["Loop filter → VCO／DCO<br/>（主迴路，本章不展開）"]
-  LF -- "VCO 輸出<br/>（回授）" --> DIV
-  PD -- "$e[i]$：LMS 取 PD 的輸出" --> IDEAL["本章的理想化（L0）<br/>error path $= 1$、沒有延遲<br/>comparator 換成<br/>線性（多 bit）"]
+  LF -- "VCO 輸出（回授）" --> DIV
+  PD -- "$e[i]$：LMS 取 PD 的輸出" --> IDEAL["本章的理想化（L0）<br/>error path $= 1$、沒有延遲<br/>comparator 換成線性（多 bit）"]
   IDEAL -- "$e[i]$" --> MUL(("$\times$"))
   X2["同一個 $x[i]$"] -.-> MUL
-  MUL -- "$e[i] \cdot x[i]$" --> GMAC["GMAC<br/>累加 $N$ 筆"]
+  MUL -- "$e[i] \cdot x[i]$" --> GMAC["GMAC：累加 $N$ 筆"]
   GMAC -- "每 $N$ 筆一次（block rate）" --> SCALE["$\div N$、$\times\, \mu$"]
   SCALE --> ACC["Gain accumulator<br/>$w[k+1] = w[k] + \mu \cdot (1/N) \cdot \sum e[i] \cdot x[i]$"]
   ACC -- "$w[k]$（block 內不變）" --> W
@@ -416,8 +422,8 @@ ${CLASSDEFS}
   class V warn`
 
 /** 圖 3-22｜GMAC 先累加 N 筆再更新：sample rate（i）與 block rate（k）的分工；sum mode 少了 ÷N */
-export const CHART_BLOCK_GMAC = T`${INIT}
-flowchart TB
+export const CHART_BLOCK_GMAC = T`flowchart TB
+${INIT}
   subgraph FAST["sample rate：block 內的每一筆"]
     PROD["每一筆 $x[i]$（$i = 1 \ldots N$）做一次相乘<br/>$e[i] \cdot x[i] = \delta[k] \cdot x[i]^2$"] --> ACC["GMAC 累加 $N$ 筆<br/>$\sum$"]
   end
@@ -434,8 +440,8 @@ ${CLASSDEFS}
   class BAD warn`
 
 /** 圖 3-23｜綜合手算（HC-03.8）的計算順序 */
-export const CHART_SYNTHESIS_FLOW = T`${INIT}
-flowchart TD
+export const CHART_SYNTHESIS_FLOW = T`flowchart TD
+${INIT}
   S1["$\text{\textcircled{1}}$ 動差（只看 code）<br/>$P_x = \sigma^2$、$M_4 = 3 \cdot P_x^2$（Gaussian）"]
   S1 --> S2["$\text{\textcircled{2}}$ 三個界限<br/>$\mu_{\mathrm{mean}} = 2 \div P_x$<br/>$\mu_{\mathrm{MS}} = 2P_x \div M_4$<br/>$\mu_{\mathrm{as}} \approx 2.4212 \div P_x$"]
   S1 --> S3["$\text{\textcircled{3}}$ 你的 $\mu$ 的兩個因子<br/>$1 - \mu P_x$<br/>$g = 1 - 2\mu P_x + \mu^2 M_4$"]

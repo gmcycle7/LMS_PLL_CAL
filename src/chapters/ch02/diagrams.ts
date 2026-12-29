@@ -167,6 +167,7 @@ export const CHART_LMS_LOOP = String.raw`flowchart TB
 
 /** F-02.6：Sign-Error 的迴圈；和 LMS 只差 sign(·) 這一格。 */
 export const CHART_SIGN_ERROR_LOOP = String.raw`flowchart TB
+%%{init: {"flowchart": {"nodeSpacing": 30, "rankSpacing": 24}}}%%
   X["$x[n]$"] --> PR["$\times w[n]$"]
   X --> BB["$\times a$"]
   BB -- "＋" --> SY(("＋"))
@@ -322,9 +323,10 @@ export const CHART_FIXED_POINTS = String.raw`flowchart LR
 
 /** F-02.18：固定點會不會偏離 a 的判斷流程。 */
 export const CHART_PSI_AT_A = String.raw`flowchart TB
-  S["把 $w = a$ 代進去<br/>誤差只剩雜訊：$e = v$"] --> Q1{"code 對稱嗎？<br/>$E[x] = 0$ 而且 $E[\operatorname{sign} x] = 0$"}
+%%{init: {"flowchart": {"nodeSpacing": 30, "rankSpacing": 28}}}%%
+  S["把 $w = a$ 代進去<br/>誤差只剩雜訊：$e = v$"] --> Q1{{"code 對稱嗎？<br/>$E[x] = 0$ 而且 $E[\operatorname{sign} x] = 0$"}}
   Q1 -- "是" --> OK1["三個固定點都是 $a$<br/>不論雜訊長什麼樣"]
-  Q1 -- "否" --> Q2{"雜訊的平均與中位數都是 $0$ 嗎？<br/>$E[v] = 0$ 而且 $E[\operatorname{sign} v] = 0$"}
+  Q1 -- "否" --> Q2{{"雜訊的平均與中位數都是 $0$ 嗎？<br/>$E[v] = 0$ 而且 $E[\operatorname{sign} v] = 0$"}}
   Q2 -- "是" --> OK2["三個固定點都是 $a$<br/>不論 code 長什麼樣"]
   Q2 -- "否" --> CHK["逐一檢查 $\psi(a)$，不是 $0$ 的那個就偏離 $a$<br/>LMS：$E[v]\,E[x]$<br/>Sign-Error：$E[\operatorname{sign} v]\,E[x]$<br/>Sign-Sign：$E[\operatorname{sign} v]\,E[\operatorname{sign} x]$"]
   ${CLASS_OK}
@@ -422,6 +424,7 @@ export const CHART_NLMS_DATAPATH = String.raw`flowchart TB
  * 極性沿用本章約定 e = y − ŷ（校正迴路的極性接反會怎樣，是 Ch06 的主題）。
  */
 export const CHART_PLL_LOOP = String.raw`flowchart TB
+%%{init: {"flowchart": {"nodeSpacing": 30, "rankSpacing": 24}}}%%
   REF(["Reference clock"]) --> DTC["reference 端的 DTC<br/>延遲 $\tau_{\mathrm{DTC}} = T_0 - w_k\,x[n]$<br/>補償量 $\hat y = w_k\,x[n]$"]
   X["DSM 殘差 code<br/>$x[n]$"] --> DTC
   X --> FB["divider 的 feedback edge<br/>比理想時刻早到<br/>$y = a\,x[n]$"]

@@ -970,6 +970,15 @@ describe('SSPLL 比較器 offset、序列與大訊號', () => {
         close(kappaInfWorst(largeSignalPeriodic(LOOPS[k], P, Q, CFG, 'ac')), g.LSinf_ac[i], 2e-4, 2e-4)
       }
     }
+    // 慢頻道（0.5、1.5、999.5 MHz）：y 的尾巴低於 FFT 捨入誤差，正負號只是雜訊；SIGN_FLOOR 以下算 0，才和 golden 一致。
+    // 沒有這個門檻時 L1 會得到 −0.2 的假反號
+    for (const k of KEYS) {
+      for (const j of [1, 2, 1000, 1001, 2000]) {
+        const [P, Q] = limitDenominator((2 * j - 1) / 8000, 8000)
+        close(kappaInfWorst(largeSignalPeriodic(LOOPS[k], P, Q, CFG, 'raw')), MAP[k].LSinf[j - 1], 2e-4, 2e-4)
+      }
+    }
+    expect(MAP.L1.LSinf_ac.every((v: number) => v > -1e-3)).toBe(true)
     // 1diff：大訊號也不反向（L2，84 MHz）
     const [P, Q] = limitDenominator(167 / 8000, 8000)
     expect(kappaInfWorst(largeSignalPeriodic(LOOPS.L2, P, Q, CFG, '1diff'))).toBeGreaterThan(0)

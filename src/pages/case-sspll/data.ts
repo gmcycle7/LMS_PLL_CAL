@@ -5,18 +5,20 @@
  *   (3) src/simulation/models/sspll.ts —— TS port 的即時計算（sspll.test.ts 與 (1)(2) 交叉比對）。
  * 這個檔案只做型別標註與少量彙整，不手寫任何結果。
  *
- * 載入方式：這裡只同步 import 頁面第一次渲染就要用的檔案（params.json、pred_vs_sim.json、worked_examples 等）。
- * 最大的兩組——hpd_L*.json（H_PD 網格）與 signmap_L*.json（α sign map），合計約 1.3 MB——改由 ./lazyData 按需載入
- * （`useSspllData`），只有實驗 A、實驗 B 與 §15 的 near-grid 區間用到它們；這裡只留下它們的型別（HpdJson、SignMapJson）。
+ * 載入方式：這裡只同步 import 頁面第一次渲染就要用的小檔案（params.json、worked_examples、gos_dense_scan、docNumbers，合計約 40 KB）。
+ * 其餘都由 ./lazyData 延後載入（`import()`，各自一個 chunk）：
+ *   - hpd_L*.json（H_PD 網格）與 signmap_L*.json（α sign map），合計約 1.3 MB：`useSspllData`，只有實驗 A、實驗 B 與 §15 的 near-grid 區間用到；
+ *   - pred_vs_sim.json、ditherNumbers.json、sim_dither_extract.json（合計約 325 KB，wave 6）：下面的 `PRED`、`DITHER_NUM`、`DITHER`
+ *     是 `deferredCaseData` 的替身，載入後和原本的物件一樣用；讀它們的區塊包在 `CaseDataGate`（./CaseDataGate.tsx）裡，
+ *     資料到齊才渲染。還沒載入就讀欄位會丟出說明該怎麼做的錯誤。
+ * 這裡只留下延後載入檔案的型別（HpdJson、SignMapJson、PredJson、DitherJson、DitherNumbersJson）。
  */
 import paramsJson from '@/data/sspll/params.json'
-import predJson from '@/data/sspll/pred_vs_sim.json'
 import workedJson from '../../../analysis/sspll/golden/results/worked_examples.json'
 import gosScanJson from '../../../analysis/sspll/golden/results/gos_dense_scan.json'
-import ditherJson from '../../../analysis/sspll/golden/results/sim_dither_extract.json'
 import docNumbers from './docNumbers.json'
-import ditherNumbers from './ditherNumbers.json'
 import { loadWebJson } from '@/data/golden/schemas'
+import { deferredCaseData } from './lazyData'
 import {
   F_REF,
   discConstant,
@@ -265,7 +267,7 @@ export interface LmsTrace {
   gos_med_fs: number[]
 }
 
-interface PredJson {
+export interface PredJson {
   selected: Record<LoopKey, SelectedRow[]>
   /** kG_sim、kG_theory 在 α = 1/8、1/4、3/8、1/2（α 是 1/8 的整數倍，β = 0，GOS 的 regressor 為零、κ_GOS 沒有定義）存成 null；其餘欄位全是有限數值 */
   fine: { alpha: number[] } & Record<LoopKey, Record<'kP_sim' | 'kP_sim_lin' | 'kP_theory' | 'kP_sim_1diff' | 'kP_theory_1diff' | 'LSinf_theory' | 'LS_sim_A1ps' | 'LS_sim_A5ps', number[]> & Record<'kG_sim' | 'kG_theory', (number | null)[]>>
@@ -320,7 +322,7 @@ export interface GosScanRow {
   ReH_neg_band_MHz: number[][]
 }
 
-interface DitherJson {
+export interface DitherJson {
   dither: Record<string, Record<string, { kP: number; kG: number; phases_visited: number }>>
   lms: Record<string, Record<string, { final_phos_rms_fs: number; max_phos_rms_fs: number; final_gos_fs: number }>>
   freeze: Record<string, Record<string, { phos_initial_fs: number; phos_final_fs: number; gos_final_fs: number }>>
@@ -341,10 +343,12 @@ interface DocPhos {
 }
 
 export const PARAMS = loadWebJson<ParamsJson>('sspll/params', paramsJson, 'params.json')
-export const PRED = loadWebJson<PredJson>('sspll/pred_vs_sim', predJson, 'pred_vs_sim.json')
+/** pred_vs_sim.json（延後載入；讀它的區塊要在 `<CaseDataGate needs={['pred']}>` 裡） */
+export const PRED: PredJson = deferredCaseData('pred')
 export const WORKED = loadWebJson<WorkedJson>('sspll/worked_examples', workedJson, 'worked_examples.json')
 export const GOS_SCAN = loadWebJson<Record<string, GosScanRow>>('sspll/gos_dense_scan', gosScanJson, 'gos_dense_scan.json')
-export const DITHER = loadWebJson<DitherJson>('sspll/sim_dither_extract', ditherJson, 'sim_dither_extract.json')
+/** sim_dither_extract.json（延後載入；`<CaseDataGate needs={['dither']}>`） */
+export const DITHER: DitherJson = deferredCaseData('dither')
 /**
  * analysis/sspll/golden/results/doc_numbers.json 裡本頁用到的兩段（joint、phos；S08、S09）。
  * 整個 doc_numbers.json 有 283 KB，Vite 對這種大 JSON 的具名 import 不做 tree-shaking（連沒用到的段落都會打進 chunk，實測多出約 180 KB），
@@ -356,7 +360,7 @@ export const DOC_PHOS = DOC_NUMBERS.phos
 
 /**
  * analysis/sspll/golden/results/dither_interaction.json（tools/dither_sweep.py）裡頁面用到的子集（§10b、實驗 D）：numeric（不含逐模態陣列）、sim_compare、
- * mc（不含逐 seed 陣列與逐列的候選判準；候選的總計分在 mc._summary.candidates）、headline；closed form、頻譜因子與大訊號斜率由 TS port 即時算（靜態 import 會進頁面的 chunk，只放頁面讀的）。ditherNumbers.test.ts 逐位比對它與 dither_interaction.json 一致。
+ * mc（不含逐 seed 陣列與逐列的候選判準；候選的總計分在 mc._summary.candidates）、headline；closed form、頻譜因子與大訊號斜率由 TS port 即時算（檔案延後載入，但讀者捲到 §10b 時仍要下載整份，所以只放頁面讀的）。ditherNumbers.test.ts 逐位比對它與 dither_interaction.json 一致。
  */
 export interface DitherMcRow {
   init_fs: number
@@ -428,7 +432,8 @@ export interface DitherNumbersJson {
     handcalc_rot4: { D2: number; raw_kappa_1: number; kappa_1: number }
   }
 }
-export const DITHER_NUM = loadWebJson<DitherNumbersJson>('sspll/dither_numbers', ditherNumbers, 'ditherNumbers.json')
+/** ditherNumbers.json（延後載入；`<CaseDataGate needs={['ditherNum']}>`） */
+export const DITHER_NUM: DitherNumbersJson = deferredCaseData('ditherNum')
 
 /** f_ref [MHz] */
 export const FREF_MHZ = F_REF / 1e6

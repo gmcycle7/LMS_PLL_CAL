@@ -3,7 +3,7 @@ import mermaid from 'mermaid'
 import { installMermaidSvgShim, renderMermaidForTest, unicodeMathIn } from '@/components/mermaidTestUtils'
 import { conventionalStep, fixedXPole } from '@/simulation/models/lms'
 import * as D from './diagrams'
-import { CHART_LMS_LOOP, CHART_MATCH_DECISION, CHART_UNIFIED_LOOP, GALLERY_CHARTS, PRESET_FLOW, THREE_QUESTIONS } from './diagrams'
+import { CHART_LMS_LOOP, CHART_MATCH_DECISION, CHART_UNIFIED_LOOP, GALLERY_CHARTS, PRESET_CHECK_FLOW, PRESET_FLOW, THREE_QUESTIONS } from './diagrams'
 import { GALLERY_SLOTS } from './data'
 import { acceptHalfWidth, EXACT_REL, extractNumbers, findExpectedMatch, PRECISE_REL } from './format'
 import GalleryPage from './index'
@@ -111,8 +111,8 @@ function labelHazard(text: string): string | null {
 }
 
 describe('Gallery 的 Mermaid 圖：清單', () => {
-  it('共 5 張；diagrams.ts 匯出的每一張都在清單裡（沒有漏掉沒測到的圖）', () => {
-    expect(GALLERY_CHARTS.map((c) => c.name)).toEqual(['PRESET_FLOW', 'CHART_LMS_LOOP', 'CHART_MATCH_DECISION', 'CHART_UNIFIED_LOOP', 'THREE_QUESTIONS'])
+  it('共 6 張；diagrams.ts 匯出的每一張都在清單裡（沒有漏掉沒測到的圖）', () => {
+    expect(GALLERY_CHARTS.map((c) => c.name)).toEqual(['PRESET_FLOW', 'PRESET_CHECK_FLOW', 'CHART_LMS_LOOP', 'CHART_MATCH_DECISION', 'CHART_UNIFIED_LOOP', 'THREE_QUESTIONS'])
     const exported = Object.entries(D).filter(([, v]) => typeof v === 'string' && /^(flowchart|stateDiagram|sequenceDiagram)/.test(v as string))
     expect(exported.map(([k]) => k).sort()).toEqual(GALLERY_CHARTS.map((c) => c.name).sort())
     for (const [k, v] of exported) expect(GALLERY_CHARTS.find((c) => c.name === k)?.chart).toBe(v)
@@ -128,6 +128,7 @@ describe('Gallery 的 Mermaid 圖（真正的 mermaid parser）', () => {
 
   it.each([
     ['preset 的兩條路', PRESET_FLOW],
+    ['重算與比對', PRESET_CHECK_FLOW],
     ['三個問題', THREE_QUESTIONS],
     ['#1 的 LMS 迴路', CHART_LMS_LOOP],
     ['相符判據的判定流程', CHART_MATCH_DECISION],
@@ -137,8 +138,18 @@ describe('Gallery 的 Mermaid 圖（真正的 mermaid parser）', () => {
     expect(r && typeof r === 'object' ? r.diagramType : r).toBe('flowchart-v2')
   })
 
-  it('流程圖的關鍵節點：useUrlPreset、previewPreset、checkExpected、同一組模型函式', () => {
-    for (const s of ['useUrlPreset(experiment)', 'previewPreset(preset)', 'checkExpected', 'src/simulation/models 的同一組函式', '?preset=id']) expect(PRESET_FLOW).toContain(s)
+  it('流程圖的關鍵節點：useUrlPreset、previewPreset、checkExpected、同一組模型函式（兩張圖用同一個節點接起來）', async () => {
+    for (const s of ['useUrlPreset(experiment)', 'previewPreset(preset)', '?preset=id']) expect(PRESET_FLOW).toContain(s)
+    expect(PRESET_CHECK_FLOW).toContain('checkExpected')
+    const same = 'src/simulation/models<br/>的同一組函式'
+    expect(PRESET_FLOW).toContain(same)
+    expect(PRESET_CHECK_FLOW).toContain(same)
+    const a = await flow(PRESET_FLOW)
+    const b = await flow(PRESET_CHECK_FLOW)
+    for (const [from, to] of [['J', 'A'], ['A', 'C'], ['C', 'U'], ['U', 'H'], ['H', 'E'], ['C', 'P'], ['P', 'M'], ['E', 'M']]) expect(a.edges.some((e) => e.start === from && e.end === to), `${from} → ${to}`).toBe(true)
+    for (const [from, to] of [['M', 'N'], ['N', 'K'], ['K', 'OK'], ['K', 'BAD']]) expect(b.edges.some((e) => e.start === from && e.end === to), `${from} → ${to}`).toBe(true)
+    expect(edgeText(a, 'C', 'U')).toBe('載入並執行')
+    expect(edgeText(a, 'C', 'P')).toBe('即時預覽')
   })
 
   it('三個問題的分組與 GALLERY_SLOTS.questions 一致（每個 preset 至少出現在它的第一個問題下）', () => {
@@ -241,7 +252,7 @@ describe('Gallery 的 Mermaid 圖（真正的 mermaid parser）', () => {
     const g = await flow(CHART_UNIFIED_LOOP)
     expect(edgeText(g, 'A', 'S1')).toBe('＋') // 真值為正
     expect(edgeText(g, 'ACC', 'S1')).toMatch(/^\$-\$.*\$w_k\$/) // 回授的 w_k 為負
-    expect(edgeText(g, 'S1', 'KB')).toBe(String.raw`$\delta_k = a - w_k$`)
+    expect(joined(edgeText(g, 'S1', 'KB'))).toBe(String.raw`$\delta_k = a - w_k$`)
     expect(edgeText(g, 'KB', 'S2')).toMatch(/^\$\+/)
     expect(edgeText(g, 'B', 'S2')).toBe('＋')
     expect(edgeText(g, 'ETA', 'S2')).toBe('＋')
@@ -279,7 +290,7 @@ describe('Gallery 的 Mermaid 圖（真正的 mermaid parser）', () => {
         expect(unicodeMathIn(textPieces(label).join(' ').replace(CODE_NAMES, '')), `${c.name}：${label}`).toEqual([])
       }
     }
-    // 三張數學模型圖都真的有公式（PRESET_FLOW、THREE_QUESTIONS 是文字流程圖）
+    // 三張數學模型圖都真的有公式（PRESET_FLOW、PRESET_CHECK_FLOW、THREE_QUESTIONS 是文字流程圖）
     for (const c of [CHART_LMS_LOOP, CHART_MATCH_DECISION, CHART_UNIFIED_LOOP]) expect(mathLabelCount(c)).toBeGreaterThanOrEqual(6)
   })
 
@@ -311,7 +322,7 @@ describe('Gallery 的 Mermaid 圖（真正的 mermaid parser）', () => {
 })
 
 describe('Gallery 頁面上的方塊圖與符號表（teaching-style §5、§8）', () => {
-  it('5 張圖各出現一次、順序與清單相同、都有圖說；新的三張有「先看…」導讀並放在對應公式之前；符號表在頁尾（id="symbols"），頁首只留一行按鈕', async () => {
+  it('6 張圖各出現一次、順序與清單相同、都有圖說；三張數學模型圖有「先看…」導讀並放在對應公式之前；符號表在頁尾（id="symbols"），頁首只留一行按鈕', async () => {
     localStorage.setItem('lmspll.mode', 'beginner')
     const { container } = renderPage(<GalleryPage />, { url: '/gallery' })
     await waitFor(
@@ -356,7 +367,8 @@ describe('Gallery 頁面上的方塊圖與符號表（teaching-style §5、§8�
     }
     // ④ 位置：文字說明 → 圖 → 公式／推導
     const s2 = container.querySelector('#gal-s2')!.closest('section')!
-    expect(el('PRESET_FLOW').closest('section')).toBe(container.querySelector('#gal-s1')!.closest('section'))
+    for (const name of ['PRESET_FLOW', 'PRESET_CHECK_FLOW']) expect(el(name).closest('section'), name).toBe(container.querySelector('#gal-s1')!.closest('section'))
+    before(el('PRESET_FLOW'), el('PRESET_CHECK_FLOW'), '兩條路在前、比對在後')
     expect(el('CHART_LMS_LOOP').closest('section')).toBe(s2)
     expect(el('CHART_MATCH_DECISION').closest('section')).toBe(s2)
     before(el('CHART_LMS_LOOP'), s2.querySelector('.gal-num-table'), '#1 的迴路圖在手算表之前')

@@ -1,7 +1,7 @@
 /**
  * 每一項勘誤的「數學重點」（KaTeX）：規格原式 → 修正式，加一句話摘要。
  *
- * src/data/errata.json 的 location / problem / correction / evidence 是 docs/validation.md 的原文（含 Unicode 拼成的公式）；
+ * src/data/errata.json 的 location / problem / correction / evidence 的數學是 `$…$` LaTeX（docs/validation.md 才是 Unicode 拼成公式的原文）；
  * 這裡把同一件事的**核心公式**改寫成 LaTeX，放在勘誤卡片最上方（docs/teaching-style.md §3：數學一律 KaTeX）。
  * 式中的數字全部取自該勘誤的原文（不是另外算的）；能用章節模型重算的數字，另見 acceptance.computeErrataEvidence()。
  * data.test.ts 會檢查：49 項都有、每段 TeX 都能被 KaTeX 解析、gist 的 `$…$` 成對，

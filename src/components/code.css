@@ -283,6 +283,9 @@
 .c-step-tex .katex-display > .katex {
   text-align: left;
 }
+.c-step-claim {
+  margin-right: 6px;
+}
 .c-step-why {
   font-size: 0.88rem;
   color: var(--text-muted);

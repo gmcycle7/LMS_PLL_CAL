@@ -220,6 +220,14 @@ describe('Ch14 Mermaid 圖（真正的 mermaid parser）', () => {
     expect((D.CHART_POLE_REGIMES.match(/^\s+direction LR$/gm) ?? []).length).toBe(2)
   }, 60000)
 
+  it('長流程的版面（高度不超過約 900 px）：第一行仍是圖的方向，間距指令放第二行；決策用六角形（比菱形矮很多）', async () => {
+    const tall = ['CHART_SAMPLE_TO_BLOCK', 'CHART_E48_REGIMES', 'CHART_PM_LOOP', 'CHART_CALC_VERIFY', 'CHART_CORNER_FLOW', 'CHART_SLOPE_MEASURE', 'CHART_ACQ_PATH', 'CHART_GUARD_ORDER', 'CHART_VERIFY_DECISION']
+    for (const name of tall) {
+      expect(chartOf(name), name).toMatch(/^flowchart T[BD]\n%%\{init: \{"flowchart": .*\}%%\n/)
+      expect((await flow(chartOf(name)))!.vertices.filter((v) => v.type === 'diamond'), `${name} 的菱形`).toEqual([])
+    }
+  }, 60000)
+
   it('訊號極性與公式一致：δ = a − w、δ_B = p^B·δ₀ − μΣp^(B−1−k)η_k、H(z) = μ/(z − p)、1/P 累加、K̂ 的差分方向（標籤是 `$...$` 的 LaTeX 原始碼）', async () => {
     // §14.0：a 進加法點為正、回授 w_k 為負；G_k = K·δ_k + η_k；累加器 w_(k+1) = w_k + μ·G_k
     const loop = (await flow(D.CHART_CAL_LOOP))!

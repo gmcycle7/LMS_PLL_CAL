@@ -14,7 +14,7 @@ import {
 } from '@/components'
 import { runBlockLms } from '@/simulation/models/blockLms'
 import { ChLink, Diagram, ErratumNote, HandCalcPointer, Steps, fx, md, sig, texNum } from '../common'
-import { CHART_BLOCK_SIGN_LMS } from '../diagrams'
+import { CHART_BLOCK_SIGN_LMS, CHART_BLOCK_SIGN_LMS_OUTER } from '../diagrams'
 import { SPEC_NUMBERS, gCritical } from '../refNumbers'
 import { SPEC_PSEUDO, SPEC_PSEUDO_ANNOTATED } from '../specPseudo'
 
@@ -113,17 +113,23 @@ export function S3Reference() {
       </p>
       <Diagram
         chart={CHART_BLOCK_SIGN_LMS}
-        caption="參考 Block Sign-LMS 的兩層迴圈：內層每個 comparator sample 做一次，外層每個 block 做一次。DTC 在 reference 的輸入端，它補償之後剩下的誤差經 $H_\mathrm{PD}$ 到 PD 的輸出，comparator 取的就是這個輸出。虛線是新的係數回到 DTC 的路，整個 block 內它不變。"
-        ariaLabel="Block Sign-LMS 兩層迴圈的方塊圖：內層由 code 得到 reference 端 DTC 的殘餘誤差，經 PLL error path 到 PD 的輸出，加上 offset 與雜訊後進 1-bit comparator，再乘上 regressor；外層是 GMAC 平均、係數更新與 gain register，更新後的係數回到 DTC"
+        caption="參考 Block Sign-LMS 的內層迴圈：每個 comparator sample 做一次（索引 $n$）。DTC 在 reference 的輸入端，它補償之後剩下的誤差經 $H_\mathrm{PD}$ 到 PD 的輸出，comparator 取的就是這個輸出。虛線是外層傳回來的係數，整個 block 內它不變。"
+        ariaLabel="Block Sign-LMS 兩層迴圈的內層方塊圖：由 code 得到 reference 端 DTC 的殘餘誤差，經 PLL error path 到 PD 的輸出，加上 offset 與雜訊後進 1-bit comparator，再乘上 regressor，乘積送到外層的 GMAC"
       >
         <p>
-          先看上面的內層。Feedback（divider）edge 比理想時刻早到 <Tex>{'a\\,x[n]'}</Tex>；reference 端的 DTC 從基準延遲 <Tex>{'T_0'}</Tex> 往回扣 <Tex>{'w_\\mathrm{app}\\,x[n]'}</Tex>（補償量），等於讓 reference edge
+          先看圖上左邊那一串方塊。Feedback（divider）edge 比理想時刻早到 <Tex>{'a\\,x[n]'}</Tex>；reference 端的 DTC 從基準延遲 <Tex>{'T_0'}</Tex> 往回扣 <Tex>{'w_\\mathrm{app}\\,x[n]'}</Tex>（補償量），等於讓 reference edge
           也提前這麼多去對齊。PD 量的是 <Tex>{"t_\\mathrm{ref}'-t_\\mathrm{fb}"}</Tex>，所以沒補掉的部分是 code 乘上 gain 誤差 <Tex>{'a-w_\\mathrm{app}'}</Tex>，再加上 DTC 在這個 code 多出來的延遲 <Tex>{'c_2x^2+c_3x^3+o'}</Tex>（它讓 reference edge
           更晚，所以是正號）——這就是第一個方塊的時間誤差，它在 PD 的 reference 輸入端進入主 PLL。經過 <Tex>{'H_\\mathrm{PD}'}</Tex> 之後是 PD 的輸出；comparator 取的是 PD 的輸出，也就是送進 loop filter 的同一個訊號。comparator 的 offset <Tex>{'b'}</Tex> 與 comparator 前的雜訊{' '}
           <Tex>{'v[n]'}</Tex> 在模型裡都折算到同一個節點（PD 的輸出，也就是 comparator 的輸入），在加法點加進來，得到 comparator 實際比較的 <Tex>{'e[n]'}</Tex>（F-15.2）。comparator 只留下正負號，再乘上 regressor <Tex>{'x_\\mathrm{ref}[n]'}</Tex>。
         </p>
+      </Diagram>
+      <Diagram
+        chart={CHART_BLOCK_SIGN_LMS_OUTER}
+        caption="參考 Block Sign-LMS 的外層迴圈：每個 block 做一次（索引 $k$）。內層的 $N$ 個乘積做 GMAC 平均，係數走一步，新的係數經 gain register 回到內層的 DTC（虛線）。"
+        ariaLabel="Block Sign-LMS 兩層迴圈的外層方塊圖：內層送來的乘積做 GMAC 平均、係數更新、存進 gain register，更新後的係數回到內層的 DTC"
+      >
         <p>
-          再看外層：<Tex>{'N'}</Tex> 個乘積平均成 <Tex>{'G_k'}</Tex>，係數走一步 <Tex>{'\\mu G_k'}</Tex>（F-15.1）。圖上的 <Tex>{'w_\\mathrm{app}'}</Tex> 是「實際作用在 DTC 上」的係數：比 <Tex>{'w_k'}</Tex> 晚 <Tex>{'d'}</Tex> 個 block，開定點時還先量化成實體 code（
+          先看圖上由左到右的三個方塊：<Tex>{'N'}</Tex> 個乘積平均成 <Tex>{'G_k'}</Tex>，係數走一步 <Tex>{'\\mu G_k'}</Tex>（F-15.1），再存進 gain register。圖上的 <Tex>{'w_\\mathrm{app}'}</Tex> 是「實際作用在 DTC 上」的係數：比 <Tex>{'w_k'}</Tex> 晚 <Tex>{'d'}</Tex> 個 block，開定點時還先量化成實體 code（
           <Tex>{'\\mathrm{phys}'}</Tex>）。這三件事——濾波的是誤差、更新有延遲、係數會量化——就是偽程式沒寫的部分。
         </p>
       </Diagram>

@@ -78,7 +78,7 @@ jsdom 量不到版面，所以改了畫面（版面、CSS、方塊圖、公式�
 
 每一章的固定結構（見 [docs/teaching-style.md](docs/teaching-style.md)）：一個問題 → 系統地圖（標出本章在整個 PLL 校正系統的位置）→ 本章資訊（閱讀時間、勘誤、手算題）與先備自檢 → 先用數字手算 → **方塊圖**（先看訊號怎麼流）→ 一步一步推導（每步附理由，全部 LaTeX）→ 互動實驗 → **帶入手算**（輸入自己的數字，逐步代入；或先自己算再對答案）→ 演算法比較（並排顯示實際執行的程式碼，標出差異行）→ 思考題 → 本課必記 → 下一章要解決什麼 → 本章符號表（放在最後）。
 
-- **方塊圖**：16 個章節頁共 409 張（ch00–ch14 與 SSPLL 案例，每頁 20–39 張，含章首的系統地圖），Ch11b 另有 7 張，參考頁（Dashboard、Models、Verification、Lab、Workbook、Gallery、Sign-off、Formulas、Papers、Roadmap）另有 41 張；數量是 Research 模式、展開所有收合區塊後，以 `scripts/diagram-audit.mjs` 逐頁實測的結果（Beginner／Engineer 模式下較少）。每張都對照該章公式審查過訊號名稱、箭頭方向與加法點的正負號，並在測試中以真正的 Mermaid 渲染。
+- **方塊圖**：16 個章節頁共 418 張（ch00–ch14 與 SSPLL 案例，每頁 20–42 張，含章首的系統地圖），Ch11b 另有 8 張，參考頁（Dashboard、Models、Verification、Lab、Workbook、Gallery、Sign-off、Formulas、Papers、Roadmap）另有 49 張；數量是 Research 模式、展開所有收合區塊後，以 `scripts/diagram-audit.mjs` 逐頁實測的結果（Beginner／Engineer 模式下較少）。每張都對照該章公式審查過訊號名稱、箭頭方向與加法點的正負號，並在測試中以真正的 Mermaid 渲染。
 - **架構約定**（[docs/assumptions.md](docs/assumptions.md) §2a）：DTC 在 reference 輸入端（`Reference clock → DTC → Phase detector`），回授路徑上只有 divider／PMUX（`VCO → Divider → Phase detector`）；LMS 校正迴路的輸入是 PD 的輸出 `e[n]`，也就是送進 loop filter 的同一個節點。全站的方塊圖與文字都照這個接法；`e[n] = (a − w)·x[n] + v[n]` 與所有模型、手算數字、golden vector 不變。
 - **帶入手算**：182 題，每題的數值來自實際的模擬函式，並由獨立的 Python 重算驗證過每一步；「手算練習簿」可隨機出題、統計答對率、列印附詳解的練習卷。
 - **學習模式**：Beginner／Engineer／Research 共用同一計算核心，只改變呈現深度。
@@ -89,8 +89,8 @@ jsdom 量不到版面，所以改了畫面（版面、CSS、方塊圖、公式�
 
 | 項目 | 結果 |
 |---|---|
-| TypeScript 測試（Vitest） | 301 個檔案、7,195 項，全部通過（2026-10-19 wave 5 重跑；node 與 jsdom 兩個 project） |
-| Python golden（pytest） | `golden/` 204 項 + `analysis/sspll/golden/` 136 項，全部通過 |
+| TypeScript 測試（Vitest） | 313 個檔案、7,309 項，全部通過（2026-12-29 wave 6，GitHub Actions 分片重跑；node 與 jsdom 兩個 project） |
+| Python golden（pytest） | `golden/` 204 項 + `analysis/sspll/golden/` 139 項，全部通過 |
 | T01–T18（TS 與 Python 兩邊都要過才算 verified） | 18／18 pass |
 | 規格書驗算 | 237 項聲明重算，確認 49 項勘誤（[docs/validation.md](docs/validation.md)），網站一律採用修正版本 |
 | typecheck／lint／build | 通過 |

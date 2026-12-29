@@ -41,7 +41,7 @@ export function S5Calculator() {
       </p>
       <Diagram chart={CHART_CALC_VERIFY} caption="驗算的順序：先重算課程的三個數字，再問「它真的是成本的最低點嗎」。">
         <p>
-          <strong>先看</strong>上半部：由課程的輸入算出 <Tex>{'K'}</Tex>、<Tex>{'\\sigma_\\eta^2'}</Tex>、<Tex>{'B'}</Tex>，再把課程建議的步長代進去得到 <Tex>{'g'}</Tex> 與 <Tex>{'p'}</Tex>，分兩路算 RMS（F-14.3）與 PM（F-14.14），在菱形和課程的數字比對。
+          <strong>先看</strong>上半部：由課程的輸入算出 <Tex>{'K'}</Tex>、<Tex>{'\\sigma_\\eta^2'}</Tex>、<Tex>{'B'}</Tex>，再把課程建議的步長代進去得到 <Tex>{'g'}</Tex> 與 <Tex>{'p'}</Tex>，分兩路算 RMS（F-14.3）與 PM（F-14.14），在六角形和課程的數字比對。
           <strong>再看</strong>藍色方塊：數字對了不代表它是「最佳」，還要把同一個步長代入成本的導數 F-14.7 看正負號；導數是正的，表示步長再小一點成本更低。<strong>最後</strong>用數值求根找到導數為零的那一點（綠色）。
         </p>
         <p>

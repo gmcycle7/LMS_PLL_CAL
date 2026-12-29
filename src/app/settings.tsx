@@ -1,5 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { mathText } from '@/components/Tex'
+import { GATE_ATTR, GATE_IDS_ATTR } from '@/components/links/anchor'
+import { gateExpansionVersion, gateIdsOf, isGateExpanded, subscribeGateExpansion } from '@/components/links/modeGate'
 import { useNavigationInfo } from './navigation'
 
 /** 三種學習模式共用同一計算核心，只改變呈現細節（規格 §18.2）。 */
@@ -122,6 +124,11 @@ export function useSettings(): Settings {
   return ctx
 }
 
+/** 在 <SettingsProvider> 之外回傳 null（不丟錯）：GateRevealHint 這類可能在單元測試裡單獨掛載的元件用 */
+export function useSettingsOptional(): Settings | null {
+  return useContext(SettingsContext)
+}
+
 /**
  * 只在模式 >= min 時顯示內容（例如 Research 才顯示的推導細節）。
  *
@@ -129,15 +136,23 @@ export function useSettings(): Settings {
  * 加一個「切換到 Engineer」按鈕（setMode），讓初學者知道這裡有更多內容、也知道怎麼打開。
  * - `summary`：一句話說這段藏了什麼（可含 `$…$` 行內公式）；沒給就顯示通用句。
  * - Engineer 模式下 min="research" 的區塊維持原樣（不佔版面、不加佔位）：已經選了工程模式的讀者不需要每段都被提醒。
+ * - 深連結（?f=F-14.24、?a=<id>）指到收起的段落時：佔位帶 `data-mode-gate`、`data-gate-ids`（裡面有哪些 DOM id），
+ *   GateRevealHint 認得它，提供「展開這一段並跳過去」——只在這一頁、這一次瀏覽局部展開（links/modeGate.ts 的 expandGates），不改全站模式。
+ * - `ids`（選填）：額外宣告這一段裡的 DOM id（例如 `formula-F-14.24`）。不給也沒關係：ModeGate 會掃描 children 的 JSX 自動收集
+ *   原生元素的 id 與 TexBlock 的公式 id；只有 id 藏在別的元件函式裡面（`<S5Mismatch/>` 內部）才需要手動給。
  */
-export function ModeGate({ min, children, summary }: { min: LearningMode; children: ReactNode; summary?: ReactNode }) {
+export function ModeGate({ min, children, summary, ids }: { min: LearningMode; children: ReactNode; summary?: ReactNode; ids?: readonly string[] }) {
   const { mode, atLeast, setMode } = useSettings()
   const { announce } = useNavigationInfo()
+  // 局部展開（modeGate.ts）改變時重繪；不讀值，只是讓 isGateExpanded 的結果被重新評估
+  useSyncExternalStore(subscribeGateExpansion, gateExpansionVersion, gateExpansionVersion)
   if (atLeast(min)) return <>{children}</>
   if (mode !== 'beginner') return null
+  const gateIds = gateIdsOf(children, ids)
+  if (isGateExpanded(gateIds)) return <>{children}</>
   const target = MODE_SHORT[min]
   return (
-    <span className="c-modegate" data-min={min}>
+    <span className="c-modegate" {...{ [GATE_ATTR]: '', [GATE_IDS_ATTR]: gateIds.length > 0 ? gateIds.join(' ') : undefined }} data-min={min}>
       （這一段在 {target} 模式才展開{summary ? <>：{typeof summary === 'string' ? mathText(summary) : summary}</> : null}）
       <button
         type="button"

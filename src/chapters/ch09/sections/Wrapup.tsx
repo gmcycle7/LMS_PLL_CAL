@@ -135,7 +135,7 @@ export function Wrapup() {
           <strong>PE</strong> 看每一個窗口。這一題用的是物理單位（1-bit comparator 的 {m`\sigma_v`} 與 {m`\mu`} 都以 {m`\mathrm{fs}`} 計），所以第一步就是把 {m`\mu`} 換成無因次的 {m`g=\mu K_q`}（<ChapterErratum id="E05" />）。
         </p>
         <Diagram id="synthesis-flow">
-          跟著 ① → ⑧ 算：前兩格換單位，藍色菱形檢查穩定，接著算速度，最後兩格回到「每一個窗口」。
+          跟著 ① → ⑧ 算：前兩格換單位，藍色六角形檢查穩定，接著算速度，最後兩格回到「每一個窗口」。
         </Diagram>
         <p>
           <FigRef id="synthesis-flow" /> 怎麼看：先看 ①②——{m`\sigma_v`}（comparator 前雜訊的標準差）決定 {m`K_q`}，{m`K_q`} 把帶單位的 {m`\mu`} 換成無因次的 {m`g`}。再看 ③④——穩定只看 {m`g\lambda_{\max}`}；⑤⑥——速度看 {m`g\lambda_{\min}`}（{m`g\le g^\star=2/(\lambda_{\max}+\lambda_{\min})`} 時，最慢的就是這個模式）。最後 ⑦⑧——長期平均沒問題，不代表每一個長度 {m`N_0`} 的窗口都沒問題。圖上 ①–⑧ 的每一格，就是下面手算題裡的一到兩個步驟（⑥ 是 F-09.6、⑦ 是 F-09.11、⑧ 是 F-09.12）。

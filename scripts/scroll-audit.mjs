@@ -66,6 +66,10 @@ try {
       try {
         return await page.evaluate(async () => {
           const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+          // 延後渲染的節（[data-deferred]，案例頁）聽 beforeprint 就載入；緊接著送 afterprint，讓列印用的展開還原
+          window.dispatchEvent(new Event('beforeprint'))
+          window.dispatchEvent(new Event('afterprint'))
+          for (let t = 0; t < 300 && document.querySelector('[data-deferred]'); t++) await sleep(100)
           document.querySelectorAll('details').forEach((d) => (d.open = true))
           await sleep(300)
           // 讓延後渲染的圖與圖表都畫出來：整頁慢慢捲一遍
@@ -129,3 +133,11 @@ try {
   rmSync(profileDir, { recursive: true, force: true })
 }
 if (args.json) writeFileSync(args.json, JSON.stringify(all, null, 1))
+if (args.strict !== undefined) {
+  // CI（layout-audit.yml）：沒有用途的捲軸都算失敗；加了 --formulas 時，桌機上要橫向捲動的獨立公式也算
+  const wide = args.formulas !== undefined && args.viewport !== 'mobile' ? all.filter((r) => r.kind === 'ok' && /katex-display/.test(r.where) && r.dx > 0) : []
+  const bad = [...all.filter((r) => r.kind !== 'ok'), ...wide]
+  console.log(`\n--strict：${routes.length} 頁，${bad.length} 個有問題`)
+  for (const r of bad) console.log(`  ✗ ${r.route} ${r.kind === 'ok' ? 'WIDE-FORMULA' : r.kind} x+${r.dx} y+${r.dy}「${r.text}」`)
+  if (bad.length > 0) process.exitCode = 1
+}

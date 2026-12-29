@@ -11,7 +11,7 @@ let loadedCorrections: CorrectionMap | null = null
 let pendingCorrections: Promise<CorrectionMap> | null = null
 
 /**
- * 官方修正文字（src/data/errata.json 的 `correction`，全部 49 條約 75 KB）：第一次需要時才動態 import，
+ * 官方修正文字（src/data/errata.json 的 `correction`，全部 49 條約 75 KB；數學寫成 `$…$` LaTeX，顯示時過 mathText）：第一次需要時才動態 import，
  * 所有 ChapterErratumNote 共用同一份 promise。行內徽章不需要全文，只讀 src/data/errataIndex.ts 的精簡索引；
  * 若在這裡靜態 import errata.json，它會被打包進每一頁都載入的主 chunk（scripts/build-errata-index.mjs 檔頭）。
  * 載入失敗（離線、chunk 404）時清掉 promise，下一次掛載可以重試。
@@ -113,7 +113,7 @@ export function ChapterErratumNote({ id, children }: ChapterErratumNoteProps) {
       {correction && (
         <details className="c-erratum-block-details">
           <summary>官方修正文字</summary>
-          <p className="small">{correction}</p>
+          <p className="small">{mathText(correction)}</p>
         </details>
       )}
     </aside>

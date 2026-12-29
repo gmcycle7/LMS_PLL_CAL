@@ -4,6 +4,7 @@ import { BAND, LOOP_KEYS, PARAMS, REMEDY, SURE_GOLDEN, mapIntervalsBelow, type S
 import { useSspllData } from '../lazyData'
 import { DataTable, Diagram, Hand, Src, fx, intervalsText, r, tx } from '../common'
 import { S15Output } from './S15Output'
+import { CaseDataGate } from '../CaseDataGate'
 
 /**
  * near-grid（α ≈ 1/8、3/8：α·f_ref ≈ 500、1500 MHz）的大訊號反號區間（門檻 κ < −10⁻³），直接由 signmap_L2.json 的 LSinf（raw）或 LSinf_ac（ac）欄取出。
@@ -101,7 +102,7 @@ export function S15Checklist() {
         </li>
         <li>
           <strong>near-grid GOS（只在大訊號或有 offset 時）。</strong> <Tex>{r`\alpha\approx k/8`}</Tex>（<Tex>{r`\beta=\mathrm{frac}(8\alpha)\to0`}</Tex> 或 <Tex>{r`\to1`}</Tex>）時，GOS 小訊號是 dead zone，大訊號會反向。L2 raw 的大訊號 map：<NearGridIntervals column="LSinf" /> MHz；<code>ac</code> 時為 <NearGridIntervals column="LSinf_ac" /> MHz（Type-II 只去平均還不夠）。L1 只有這一類（{web.L1.n_large_signal_inverted}{' '}
-          點；改用 <code>ac</code> 後剩 {web.L1.n_large_signal_inverted_ac} 點）。
+          點；改用 <code>ac</code> 後是 {web.L1.n_large_signal_inverted_ac} 點）。
         </li>
         <li>
           <strong>查網站資料核對。</strong> <code>signmap_L*.json</code> 的 <code>LSinf</code>、<code>LSinf_ac</code> 欄（<Tex>{r`<-10^{-3}`}</Tex> 即列入），以及 <code>summary.large_signal_inverted_MHz</code>——也就是實驗 B 熱圖的「大訊號 <Tex>{r`\kappa_\infty`}</Tex>」那兩列。
@@ -129,7 +130,10 @@ export function S15Checklist() {
         <Tex>{r`\arcsin`}</Tex>、乘上 <Tex>{r`f_{ref}/\pi`}</Tex>」四小步，把 ⑤ 拆成兩次減法。
       </p>
       <Hand id="HC-CS.8">{r`預設是 §8.1 的例子（L2、$\alpha=0.021$）。換成你晶片的頻道與增益，先用紙筆和計算機算出五個答案，再對照下面的結論。`}</Hand>
-      <S15Output />
+      {/* §15.4 讀 pred_vs_sim.json 的 golden 閉迴路 LMS（延後載入）：資料到齊才渲染，之前留 h3 的錨點（§10 的「§15.4」跳得過來） */}
+      <CaseDataGate needs={['pred']} anchors={[{ id: 'cs-15-4', title: '15.4 校準完之後：殘餘誤差 → 輸出 spur／jitter', level: 3 }]}>
+        <S15Output />
+      </CaseDataGate>
     </Section>
   )
 }

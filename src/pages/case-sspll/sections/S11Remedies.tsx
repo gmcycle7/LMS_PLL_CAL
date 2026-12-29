@@ -408,7 +408,7 @@ export function S11Remedies() {
       </p>
       <p>
         <strong>大訊號仍需 zero-mean GOS</strong>：<Tex>{r`A\to\infty`}</Tex> 時，P-only + raw 在 L2／L3 仍有 {lsInf('L2', 'P-only|raw')}／{lsInf('L3', 'P-only|raw')} 個 <Tex>{r`\alpha`}</Tex> 反向（幾乎全是 GOS near-grid）。改用 <code>ac</code> 後是 {lsInf('L2', 'P-only|ac')}／
-        {lsInf('L3', 'P-only|ac')}。
+        {lsInf('L3', 'P-only|ac')}。L3 剩下的這幾個來自已衰減到最大值 <Tex>{r`10^{-7}`}</Tex> 以下的尾巴，實際上會被比較器雜訊蓋過：振幅取 <Tex>{r`A=1`}</Tex>、5、50 ps 時反向個數是 0（golden 測試）。
       </p>
       <p>
         <strong>代價與限制</strong>（物理面）：

@@ -24,6 +24,7 @@ import {
   LATENCY_SPLIT_CHART,
   STABILITY_CHECK_CHART,
   STATE_SPACE_CHART,
+  STATE_SPACE_OBS_CHART,
 } from '../diagrams'
 
 const SRC_PATH = 'src/simulation/models/stability.ts'
@@ -517,12 +518,21 @@ export function DualLoop() {
         )}
       </p>
       <Mermaid
-        caption={String.raw`一般化 state-space 的訊號流：「觀測動態」那一框（藍色的四個量）整個就是觀測轉移函數 $F(z)$，「暫存器」那一框是積分器；兩框串成一圈就是 calibration loop`}
+        caption={String.raw`一般化 state-space 的訊號流（上）：「觀測動態」那一框（藍色的四個量）整個就是觀測轉移函數 $F(z)$，從 $\delta_k$ 進去、$G_k$ 出來`}
+        chart={STATE_SPACE_OBS_CHART}
+      />
+      <p className="small">
+        {rich(
+          String.raw`讀圖：先看「觀測動態」那一框——$\delta_k$ 分兩路進去：一路經 $\mathbf b_s$ 進入狀態（過 $z^{-1}$、被 $\mathbf A_s$ 回授、再由 $\mathbf c_s^{\mathsf T}$ 讀出），另一路經 $d_s$ 直接到輸出，最後兩路相加得到 $G_k$；這整框從 $\delta$ 到 $G$ 的轉移函數就是 F-08.14 的 $F(z)=d_s+\mathbf c_s^{\mathsf T}(z\mathbf I-\mathbf A_s)^{-1}\mathbf b_s$。`,
+        )}
+      </p>
+      <Mermaid
+        caption={String.raw`一般化 state-space 的訊號流（下）：上一張圖的整個框縮成 $F(z)$，「暫存器」那一框是積分器；兩框串成一圈就是 calibration loop`}
         chart={STATE_SPACE_CHART}
       />
       <p className="small">
         {rich(
-          String.raw`讀圖：先看「觀測動態」那一框——$\delta_k$ 分兩路進去：一路經 $\mathbf b_s$ 進入狀態（過 $z^{-1}$、被 $\mathbf A_s$ 回授、再由 $\mathbf c_s^{\mathsf T}$ 讀出），另一路經 $d_s$ 直接到輸出，兩路相加得到 $G_k$；這整框從 $\delta$ 到 $G$ 的轉移函數就是 F-08.14 的 $F(z)=d_s+\mathbf c_s^{\mathsf T}(z\mathbf I-\mathbf A_s)^{-1}\mathbf b_s$。再看「暫存器」那一框——$\delta_{k+1}=\delta_k-\mu G_k$：一個積分器 $\frac{\mu}{z-1}$，$\mu G_k$ 從 $\Sigma$ 的負端進去（負回授）。兩框繞一圈，方塊的乘積就是 F-08.14 的 $L_{\mathrm{cal}}(z)=\frac{\mu F(z)}{z-1}$。圖上四個藍色方塊加上 $\mu$，剛好填滿 F-08.13 的合併矩陣 $\mathbf A_{\mathrm{comb}}$：上列是 $\mathbf A_s$、$\mathbf b_s$，下列是 $-\mu\mathbf c_s^{\mathsf T}$、$1-\mu d_s$。`,
+          String.raw`讀圖：先看上一張圖的整個框被縮成 $F(z)$，再看「暫存器」那一框——$\delta_{k+1}=\delta_k-\mu G_k$：一個積分器 $\frac{\mu}{z-1}$，$\mu G_k$ 從 $\Sigma$ 的負端進去（負回授）。兩框繞一圈，方塊的乘積就是 F-08.14 的 $L_{\mathrm{cal}}(z)=\frac{\mu F(z)}{z-1}$。上一張圖的四個藍色方塊加上 $\mu$，剛好填滿 F-08.13 的合併矩陣 $\mathbf A_{\mathrm{comb}}$：上列是 $\mathbf A_s$、$\mathbf b_s$，下列是 $-\mu\mathbf c_s^{\mathsf T}$、$1-\mu d_s$。`,
         )}
       </p>
       <p>
